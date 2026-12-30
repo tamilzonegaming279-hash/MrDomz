@@ -1,0 +1,1145 @@
+name: MrDomz v3.1 - Nova Siri Avatar + Voice Sound Fix
+
+on:
+  push:
+    paths:
+      - '.github/workflows/mrdomz-v3-1-nova-voice-fix.yml'
+  workflow_dispatch:
+
+jobs:
+  build-mrdomz-v3-1:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Upgrade MrDomzLiveSpeaker (Mute-Proof Dual Voice Engine)
+        run: |
+          cat << 'KTEOF' > app/src/main/java/ai/skydive/agent/core/MrDomzLiveSpeaker.kt
+          package ai.skydive.agent.core
+
+          import android.content.Context
+          import android.os.Bundle
+          import android.speech.tts.TextToSpeech
+          import android.speech.tts.Voice
+          import kotlinx.coroutines.flow.MutableStateFlow
+          import kotlinx.coroutines.flow.StateFlow
+          import kotlinx.coroutines.flow.asStateFlow
+          import java.util.HashMap
+          import java.util.Locale
+          import java.util.concurrent.Executors
+          import java.util.concurrent.atomic.AtomicLong
+
+          enum class ActivePersona { DOMZ, SIRI, BOSS }
+
+          data class DialogueTurn(
+              val speaker: ActivePersona,
+              val text: String
+          )
+
+          object MrDomzLiveSpeaker {
+
+              private val _currentPersona = MutableStateFlow(ActivePersona.DOMZ)
+              val currentPersona: StateFlow<ActivePersona> = _currentPersona.asStateFlow()
+
+              private val _activeMode = MutableStateFlow("domz")
+              val activeMode: StateFlow<String> = _activeMode.asStateFlow()
+
+              private val _isSpeakingNow = MutableStateFlow(false)
+              val isSpeakingNow: StateFlow<Boolean> = _isSpeakingNow.asStateFlow()
+
+              private val _isRoasting = MutableStateFlow(false)
+              val isRoasting: StateFlow<Boolean> = _isRoasting.asStateFlow()
+
+              private val _liveCaption = MutableStateFlow("MrDomz Matrix Ready")
+              val liveCaption: StateFlow<String> = _liveCaption.asStateFlow()
+
+              private val turnExecutor = Executors.newSingleThreadExecutor()
+              private val speakSession = AtomicLong(0L)
+
+              private val turnSplitRegex = Regex("""(?i)(?:^|\n|\s)\*{0,2}(MrDomz|Domz|Siri)\*{0,2}\s*:\s*""")
+              private val roastHintRegex = Regex("""(?i)(?:roast|chup reh|overacting|zombie|padh le|battery|nerd|savage|ouch|procrastinat|sharam|beizzati|dramatic|baka|lol|haha)""")
+
+              fun isSiriActive(): Boolean = _currentPersona.value == ActivePersona.SIRI
+
+              fun syncFromContext(context: Context) {
+                  syncFromMode(JarvisIdentity.activeMode(context))
+              }
+
+              fun syncFromMode(mode: String) {
+                  val normalized = mode.trim().lowercase(Locale.US)
+                  _activeMode.value = normalized
+                  _currentPersona.value = when (normalized) {
+                      "siri" -> ActivePersona.SIRI
+                      "boss" -> ActivePersona.BOSS
+                      else -> ActivePersona.DOMZ
+                  }
+                  _isRoasting.value = false
+                  _liveCaption.value = when (normalized) {
+                      "siri" -> "Siri (Nova) Online"
+                      "couple" -> "Domz x Siri Live"
+                      "boss" -> "Terminal Stealth"
+                      else -> "MrDomz Matrix"
+                  }
+              }
+
+              fun onTurnStart(speaker: ActivePersona, text: String) {
+                  _currentPersona.value = speaker
+                  _isSpeakingNow.value = true
+                  _isRoasting.value = speaker == ActivePersona.SIRI && roastHintRegex.containsMatchIn(text)
+                  val preview = text.trim().replace(Regex("""\s+"""), " ")
+                  _liveCaption.value = if (preview.length > 44) preview.take(44) + "..." else preview
+              }
+
+              fun onSpeechTextDetected(text: String) {
+                  val trimmed = text.trim()
+                  if (trimmed.isEmpty()) return
+                  val firstMatch = turnSplitRegex.find(trimmed)
+                  if (firstMatch != null) {
+                      val tag = firstMatch.groupValues[1].lowercase(Locale.US)
+                      val speaker = if (tag == "siri") ActivePersona.SIRI else ActivePersona.DOMZ
+                      onTurnStart(speaker, trimmed)
+                  } else {
+                      val speaker = when (_activeMode.value) {
+                          "siri" -> ActivePersona.SIRI
+                          "boss" -> ActivePersona.BOSS
+                          else -> _currentPersona.value
+                      }
+                      onTurnStart(speaker, trimmed)
+                  }
+              }
+
+              fun onTurnFinished() {
+                  _isSpeakingNow.value = false
+              }
+
+              fun parseDialogueTurns(raw: String): List<DialogueTurn> {
+                  val cleaned = raw.trim()
+                  if (cleaned.isEmpty()) return emptyList()
+                  val matches = turnSplitRegex.findAll(cleaned).toList()
+                  if (matches.isEmpty()) {
+                      val fallback = when (_activeMode.value) {
+                          "siri" -> ActivePersona.SIRI
+                          "boss" -> ActivePersona.BOSS
+                          else -> _currentPersona.value
+                      }
+                      return listOf(DialogueTurn(fallback, cleaned))
+                  }
+
+                  val turns = mutableListOf<DialogueTurn>()
+                  val prefix = cleaned.substring(0, matches.first().range.first).trim()
+                  if (prefix.isNotEmpty()) {
+                      val fallback = if (_activeMode.value == "siri") ActivePersona.SIRI else ActivePersona.DOMZ
+                      turns.add(DialogueTurn(fallback, prefix))
+                  }
+
+                  for (i in matches.indices) {
+                      val m = matches[i]
+                      val tag = m.groupValues[1].lowercase(Locale.US)
+                      val speaker = if (tag == "siri") ActivePersona.SIRI else ActivePersona.DOMZ
+                      val start = m.range.last + 1
+                      val end = if (i + 1 < matches.size) matches[i + 1].range.first else cleaned.length
+                      val body = cleaned.substring(start, end).trim()
+                      if (body.isNotEmpty()) {
+                          turns.add(DialogueTurn(speaker, body))
+                      }
+                  }
+                  return turns
+              }
+
+              private fun applySafeVoiceProfile(tts: TextToSpeech, speaker: ActivePersona): Voice? {
+                  val originalVoice = runCatching { tts.voice }.getOrNull()
+                  runCatching {
+                      val voices = tts.voices
+                      val currentLang = originalVoice?.locale?.language?.lowercase(Locale.US)
+                          ?: runCatching { tts.defaultVoice?.locale?.language?.lowercase(Locale.US) }.getOrNull()
+                          ?: "en"
+                      if (!voices.isNullOrEmpty() && speaker != ActivePersona.BOSS) {
+                          val picked = pickInstalledLocalVoice(voices, speaker, currentLang)
+                          if (picked != null && picked.name != originalVoice?.name) {
+                              val code = tts.setVoice(picked)
+                              if (code != TextToSpeech.SUCCESS && originalVoice != null) {
+                                  tts.setVoice(originalVoice)
+                              }
+                          }
+                      }
+                  }
+                  when (speaker) {
+                      ActivePersona.SIRI -> {
+                          runCatching { tts.setPitch(1.20f) }
+                          runCatching { tts.setSpeechRate(1.04f) }
+                      }
+                      ActivePersona.DOMZ -> {
+                          runCatching { tts.setPitch(0.86f) }
+                          runCatching { tts.setSpeechRate(1.01f) }
+                      }
+                      ActivePersona.BOSS -> {
+                          runCatching { tts.setPitch(1.00f) }
+                          runCatching { tts.setSpeechRate(1.00f) }
+                      }
+                  }
+                  return originalVoice
+              }
+
+              private fun pickInstalledLocalVoice(
+                  voices: Set<Voice>,
+                  speaker: ActivePersona,
+                  currentLang: String
+              ): Voice? {
+                  val femaleHints = listOf(
+                      "female", "woman", "sfg", "tpf", "hia", "hic", "hif",
+                      "ena", "enc", "f00", "f01", "f02", "-f-", "local-f"
+                  )
+                  val maleHints = listOf(
+                      "male", "man", "iom", "tpd", "hid", "hie",
+                      "end", "ene", "m00", "m01", "m02", "-m-", "local-m"
+                  )
+                  val targetHints = if (speaker == ActivePersona.SIRI) femaleHints else maleHints
+                  val avoidHints = if (speaker == ActivePersona.SIRI) maleHints else femaleHints
+
+                  // STRICT FILTER: Only offline, already-installed voices in the active language so audio NEVER mutes
+                  val safeLocal = voices.filter { v ->
+                      val features = v.features ?: emptySet()
+                      val notInstalled = features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) ||
+                          features.any { it.contains("notInstalled", ignoreCase = true) }
+                      val langMatch = v.locale?.language?.equals(currentLang, ignoreCase = true) == true
+                      !v.isNetworkConnectionRequired && !notInstalled && langMatch && v.latency <= Voice.LATENCY_NORMAL
+                  }
+                  if (safeLocal.isEmpty()) return null
+
+                  val scored = safeLocal.map { v ->
+                      val n = v.name.lowercase(Locale.US)
+                      var score = 0
+                      if (v.locale?.country.equals("IN", ignoreCase = true)) score += 10
+                      if (targetHints.any { n.contains(it) }) score += 50
+                      if (avoidHints.any { n.contains(it) }) score -= 40
+                      v to score
+                  }
+                  val best = scored.maxByOrNull { it.second } ?: return null
+                  return if (best.second > 0) best.first else null
+              }
+
+              private fun safeSpeak(
+                  tts: TextToSpeech,
+                  text: String,
+                  queueMode: Int,
+                  params: Bundle?,
+                  utteranceId: String?,
+                  fallbackVoice: Voice?
+              ): Int {
+                  val res = runCatching { tts.speak(text, queueMode, params, utteranceId) }.getOrDefault(TextToSpeech.ERROR)
+                  if (res == TextToSpeech.SUCCESS) return res
+                  // Auto-recover: restore default voice + neutral pitch so audio never stays muted
+                  runCatching {
+                      if (fallbackVoice != null) tts.setVoice(fallbackVoice)
+                      tts.setPitch(1.0f)
+                      tts.setSpeechRate(1.0f)
+                  }
+                  return runCatching { tts.speak(text, queueMode, params, utteranceId) }.getOrDefault(TextToSpeech.ERROR)
+              }
+
+              @Suppress("DEPRECATION")
+              private fun safeSpeakLegacy(
+                  tts: TextToSpeech,
+                  text: String,
+                  queueMode: Int,
+                  params: HashMap<String, String>?,
+                  fallbackVoice: Voice?
+              ): Int {
+                  val res = runCatching { tts.speak(text, queueMode, params) }.getOrDefault(TextToSpeech.ERROR)
+                  if (res == TextToSpeech.SUCCESS) return res
+                  runCatching {
+                      if (fallbackVoice != null) tts.setVoice(fallbackVoice)
+                      tts.setPitch(1.0f)
+                      tts.setSpeechRate(1.0f)
+                  }
+                  return runCatching { tts.speak(text, queueMode, params) }.getOrDefault(TextToSpeech.ERROR)
+              }
+
+              fun speakSmart(
+                  tts: TextToSpeech?,
+                  text: CharSequence?,
+                  queueMode: Int,
+                  params: Bundle?,
+                  utteranceId: String?
+              ): Int {
+                  if (tts == null || text == null) return TextToSpeech.ERROR
+                  val raw = text.toString()
+                  val turns = parseDialogueTurns(raw)
+                  if (turns.isEmpty()) return TextToSpeech.SUCCESS
+
+                  val sessionId = speakSession.incrementAndGet()
+
+                  if (turns.size == 1) {
+                      val t = turns[0]
+                      onTurnStart(t.speaker, t.text)
+                      val fallbackVoice = applySafeVoiceProfile(tts, t.speaker)
+                      val res = safeSpeak(tts, t.text, queueMode, params, utteranceId, fallbackVoice)
+                      turnExecutor.execute {
+                          try {
+                              waitUntilQuiet(tts, sessionId)
+                              if (speakSession.get() == sessionId) onTurnFinished()
+                          } catch (_: Throwable) {
+                              onTurnFinished()
+                          }
+                      }
+                      return res
+                  }
+
+                  val first = turns[0]
+                  onTurnStart(first.speaker, first.text)
+                  val firstFallback = applySafeVoiceProfile(tts, first.speaker)
+                  val baseId = utteranceId ?: "mrdomz_${sessionId}"
+                  val firstResult = safeSpeak(tts, first.text, queueMode, params, "${baseId}_0", firstFallback)
+
+                  turnExecutor.execute {
+                      try {
+                          for (idx in 1 until turns.size) {
+                              if (speakSession.get() != sessionId) return@execute
+                              waitUntilQuiet(tts, sessionId)
+                              if (speakSession.get() != sessionId) return@execute
+
+                              val turn = turns[idx]
+                              onTurnStart(turn.speaker, turn.text)
+                              val fb = applySafeVoiceProfile(tts, turn.speaker)
+                              val idForTurn = if (idx == turns.lastIndex) utteranceId else "${baseId}_$idx"
+                              safeSpeak(tts, turn.text, TextToSpeech.QUEUE_FLUSH, params, idForTurn, fb)
+                          }
+                          waitUntilQuiet(tts, sessionId)
+                          if (speakSession.get() == sessionId) {
+                              onTurnFinished()
+                          }
+                      } catch (_: Throwable) {
+                          onTurnFinished()
+                      }
+                  }
+                  return firstResult
+              }
+
+              @Suppress("DEPRECATION")
+              fun speakSmart(
+                  tts: TextToSpeech?,
+                  text: String?,
+                  queueMode: Int,
+                  params: HashMap<String, String>?
+              ): Int {
+                  if (tts == null || text == null) return TextToSpeech.ERROR
+                  val turns = parseDialogueTurns(text)
+                  if (turns.isEmpty()) return TextToSpeech.SUCCESS
+                  val sessionId = speakSession.incrementAndGet()
+
+                  if (turns.size == 1) {
+                      val t = turns[0]
+                      onTurnStart(t.speaker, t.text)
+                      val fb = applySafeVoiceProfile(tts, t.speaker)
+                      val res = safeSpeakLegacy(tts, t.text, queueMode, params, fb)
+                      turnExecutor.execute {
+                          try {
+                              waitUntilQuiet(tts, sessionId)
+                              if (speakSession.get() == sessionId) onTurnFinished()
+                          } catch (_: Throwable) {
+                              onTurnFinished()
+                          }
+                      }
+                      return res
+                  }
+
+                  val first = turns[0]
+                  onTurnStart(first.speaker, first.text)
+                  val firstFb = applySafeVoiceProfile(tts, first.speaker)
+                  val res = safeSpeakLegacy(tts, first.text, queueMode, params, firstFb)
+                  turnExecutor.execute {
+                      try {
+                          for (idx in 1 until turns.size) {
+                              if (speakSession.get() != sessionId) return@execute
+                              waitUntilQuiet(tts, sessionId)
+                              if (speakSession.get() != sessionId) return@execute
+                              val turn = turns[idx]
+                              onTurnStart(turn.speaker, turn.text)
+                              val fb = applySafeVoiceProfile(tts, turn.speaker)
+                              safeSpeakLegacy(tts, turn.text, TextToSpeech.QUEUE_FLUSH, params, fb)
+                          }
+                          waitUntilQuiet(tts, sessionId)
+                          if (speakSession.get() == sessionId) onTurnFinished()
+                      } catch (_: Throwable) {
+                          onTurnFinished()
+                      }
+                  }
+                  return res
+              }
+
+              private fun waitUntilQuiet(tts: TextToSpeech, sessionId: Long) {
+                  var waited = 0L
+                  while (waited < 700L && speakSession.get() == sessionId) {
+                      val speaking = runCatching { tts.isSpeaking }.getOrDefault(false)
+                      if (speaking) break
+                      Thread.sleep(50L)
+                      waited += 50L
+                  }
+                  var elapsed = 0L
+                  while (elapsed < 25000L && speakSession.get() == sessionId) {
+                      val speaking = runCatching { tts.isSpeaking }.getOrDefault(false)
+                      if (!speaking) break
+                      Thread.sleep(75L)
+                      elapsed += 75L
+                  }
+                  Thread.sleep(160L)
+              }
+          }
+          KTEOF
+
+      - name: Upgrade Live Avatar Stage to Render Built-in Nova Model (jarvis_nova_body)
+        run: |
+          cat << 'KTEOF' > app/src/main/java/ai/skydive/agent/ui/MrDomzLiveAvatarTheme.kt
+          package ai.skydive.agent.ui
+
+          import android.content.Context
+          import android.graphics.BitmapFactory
+          import androidx.compose.animation.AnimatedVisibility
+          import androidx.compose.animation.Crossfade
+          import androidx.compose.animation.animateColorAsState
+          import androidx.compose.animation.core.FastOutSlowInEasing
+          import androidx.compose.animation.core.RepeatMode
+          import androidx.compose.animation.core.animateFloat
+          import androidx.compose.animation.core.infiniteRepeatable
+          import androidx.compose.animation.core.rememberInfiniteTransition
+          import androidx.compose.animation.core.tween
+          import androidx.compose.foundation.BorderStroke
+          import androidx.compose.foundation.Canvas
+          import androidx.compose.foundation.Image
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.border
+          import androidx.compose.foundation.clickable
+          import androidx.compose.foundation.gestures.detectDragGestures
+          import androidx.compose.foundation.layout.Arrangement
+          import androidx.compose.foundation.layout.Box
+          import androidx.compose.foundation.layout.Column
+          import androidx.compose.foundation.layout.Row
+          import androidx.compose.foundation.layout.Spacer
+          import androidx.compose.foundation.layout.fillMaxSize
+          import androidx.compose.foundation.layout.height
+          import androidx.compose.foundation.layout.offset
+          import androidx.compose.foundation.layout.padding
+          import androidx.compose.foundation.layout.size
+          import androidx.compose.foundation.layout.statusBarsPadding
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material3.ColorScheme
+          import androidx.compose.material3.Surface
+          import androidx.compose.material3.Text
+          import androidx.compose.runtime.Composable
+          import androidx.compose.runtime.LaunchedEffect
+          import androidx.compose.runtime.collectAsState
+          import androidx.compose.runtime.getValue
+          import androidx.compose.runtime.mutableFloatStateOf
+          import androidx.compose.runtime.mutableStateOf
+          import androidx.compose.runtime.remember
+          import androidx.compose.runtime.setValue
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.geometry.CornerRadius
+          import androidx.compose.ui.geometry.Offset
+          import androidx.compose.ui.geometry.Size
+          import androidx.compose.ui.graphics.Brush
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.ImageBitmap
+          import androidx.compose.ui.graphics.Path
+          import androidx.compose.ui.graphics.StrokeCap
+          import androidx.compose.ui.graphics.asImageBitmap
+          import androidx.compose.ui.graphics.drawscope.Stroke
+          import androidx.compose.ui.graphics.graphicsLayer
+          import androidx.compose.ui.input.pointer.pointerInput
+          import androidx.compose.ui.layout.ContentScale
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.IntOffset
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import ai.skydive.agent.core.ActivePersona
+          import ai.skydive.agent.core.JarvisIdentity
+          import ai.skydive.agent.core.MrDomzLiveSpeaker
+          import java.util.Locale
+          import kotlin.math.roundToInt
+
+          object MrDomzThemeAdapter {
+              @Composable
+              fun adaptColorScheme(base: ColorScheme): ColorScheme {
+                  val persona by MrDomzLiveSpeaker.currentPersona.collectAsState()
+                  val isSiri = persona == ActivePersona.SIRI
+                  val isBoss = persona == ActivePersona.BOSS
+
+                  val targetPrimary = when {
+                      isSiri -> Color(0xFFFF2E93)
+                      isBoss -> Color(0xFF94A3B8)
+                      else -> base.primary
+                  }
+                  val targetSecondary = when {
+                      isSiri -> Color(0xFFFF79C6)
+                      isBoss -> Color(0xFF64748B)
+                      else -> base.secondary
+                  }
+                  val targetTertiary = when {
+                      isSiri -> Color(0xFFD946EF)
+                      isBoss -> Color(0xFF475569)
+                      else -> base.tertiary
+                  }
+                  val targetBackground = when {
+                      isSiri -> Color(0xFF0A0208)
+                      isBoss -> Color(0xFF090B0E)
+                      else -> base.background
+                  }
+                  val targetSurface = when {
+                      isSiri -> Color(0xFF140510)
+                      isBoss -> Color(0xFF101318)
+                      else -> base.surface
+                  }
+
+                  val animPrimary by animateColorAsState(targetPrimary, tween(420), label = "mrdomz_primary")
+                  val animSecondary by animateColorAsState(targetSecondary, tween(420), label = "mrdomz_secondary")
+                  val animTertiary by animateColorAsState(targetTertiary, tween(420), label = "mrdomz_tertiary")
+                  val animBackground by animateColorAsState(targetBackground, tween(420), label = "mrdomz_bg")
+                  val animSurface by animateColorAsState(targetSurface, tween(420), label = "mrdomz_surface")
+
+                  return base.copy(
+                      primary = animPrimary,
+                      secondary = animSecondary,
+                      tertiary = animTertiary,
+                      background = animBackground,
+                      surface = animSurface,
+                      outline = animPrimary.copy(alpha = 0.72f),
+                      primaryContainer = animPrimary.copy(alpha = 0.20f),
+                      onPrimaryContainer = if (isSiri) Color(0xFFFFD8EE) else base.onPrimaryContainer
+                  )
+              }
+          }
+
+          private fun loadModelBitmap(
+              context: Context,
+              drawableNames: List<String>,
+              assetKeywords: List<String>
+          ): ImageBitmap? {
+              for (name in drawableNames) {
+                  val resId = context.resources.getIdentifier(name, "drawable", context.packageName)
+                  if (resId != 0) {
+                      val bmp = runCatching { BitmapFactory.decodeResource(context.resources, resId) }.getOrNull()
+                      if (bmp != null) return bmp.asImageBitmap()
+                  }
+              }
+              val dirs = listOf("", "avatars", "models", "robots", "images", "mascot", "drawable")
+              for (dir in dirs) {
+                  val files = runCatching { context.assets.list(dir) }.getOrNull() ?: continue
+                  for (file in files) {
+                      val low = file.lowercase(Locale.US)
+                      if ((low.endsWith(".png") || low.endsWith(".webp") || low.endsWith(".jpg")) &&
+                          assetKeywords.any { low.contains(it) }
+                      ) {
+                          val fullPath = if (dir.isEmpty()) file else "$dir/$file"
+                          val bmp = runCatching {
+                              context.assets.open(fullPath).use { BitmapFactory.decodeStream(it) }
+                          }.getOrNull()
+                          if (bmp != null) return bmp.asImageBitmap()
+                      }
+                  }
+              }
+              return null
+          }
+
+          @Composable
+          fun MrDomzLiveStageHost(content: @Composable () -> Unit) {
+              val context = LocalContext.current
+              LaunchedEffect(Unit) {
+                  MrDomzLiveSpeaker.syncFromContext(context)
+              }
+
+              val novaBitmap = remember(context) {
+                  loadModelBitmap(
+                      context = context,
+                      drawableNames = listOf(
+                          "jarvis_nova_body",
+                          "jarvis_nova_idle",
+                          "jarvis_nova",
+                          "nova_body"
+                      ),
+                      assetKeywords = listOf("jarvis_nova_body", "nova_body", "nova")
+                  )
+              }
+
+              val domzBitmap = remember(context) {
+                  loadModelBitmap(
+                      context = context,
+                      drawableNames = listOf(
+                          "jarvis_robot_idle",
+                          "jarvis_body",
+                          "jarvis_idle",
+                          "robot_idle",
+                          "domz_idle"
+                      ),
+                      assetKeywords = listOf("jarvis_body", "jarvis_idle", "robot_idle", "domz")
+                  )
+              }
+
+              val persona by MrDomzLiveSpeaker.currentPersona.collectAsState()
+              val activeMode by MrDomzLiveSpeaker.activeMode.collectAsState()
+              val isSpeaking by MrDomzLiveSpeaker.isSpeakingNow.collectAsState()
+              val isRoasting by MrDomzLiveSpeaker.isRoasting.collectAsState()
+
+              val isSiri = persona == ActivePersona.SIRI
+              val isBoss = persona == ActivePersona.BOSS
+
+              val auraColor by animateColorAsState(
+                  targetValue = when {
+                      isSiri -> Color(0xFFFF2E93)
+                      isBoss -> Color.Transparent
+                      else -> Color(0xFF39FF14)
+                  },
+                  animationSpec = tween(420),
+                  label = "stage_aura"
+              )
+
+              val infinite = rememberInfiniteTransition(label = "stage_pulse")
+              val pulse by infinite.animateFloat(
+                  initialValue = 0.35f,
+                  targetValue = if (isSpeaking) 0.95f else 0.58f,
+                  animationSpec = infiniteRepeatable(
+                      animation = tween(if (isSpeaking) 480 else 1550, easing = FastOutSlowInEasing),
+                      repeatMode = RepeatMode.Reverse
+                  ),
+                  label = "pulse_val"
+              )
+              val bobY by infinite.animateFloat(
+                  initialValue = -3.5f,
+                  targetValue = 3.5f,
+                  animationSpec = infiniteRepeatable(
+                      animation = tween(if (isSpeaking) 420 else 1400, easing = FastOutSlowInEasing),
+                      repeatMode = RepeatMode.Reverse
+                  ),
+                  label = "avatar_bob"
+              )
+              val speakScale by infinite.animateFloat(
+                  initialValue = 1.0f,
+                  targetValue = if (isSpeaking) 1.07f else 1.015f,
+                  animationSpec = infiniteRepeatable(
+                      animation = tween(if (isSpeaking) 320 else 1500, easing = FastOutSlowInEasing),
+                      repeatMode = RepeatMode.Reverse
+                  ),
+                  label = "avatar_scale"
+              )
+
+              var expanded by remember { mutableStateOf(false) }
+              var minimized by remember { mutableStateOf(false) }
+              var offsetX by remember { mutableFloatStateOf(0f) }
+              var offsetY by remember { mutableFloatStateOf(0f) }
+
+              Box(modifier = Modifier.fillMaxSize()) {
+                  content()
+
+                  // Live Speaker-Synced Pink / Green Screen Aura
+                  if (!isBoss) {
+                      Canvas(modifier = Modifier.fillMaxSize()) {
+                          val strokePx = if (isSpeaking) 10f else 5f
+                          if (isSiri) {
+                              drawRect(color = Color(0xFF2B041B).copy(alpha = 0.16f))
+                          }
+                          drawRect(
+                              color = auraColor.copy(alpha = pulse * 0.65f),
+                              style = Stroke(width = strokePx)
+                          )
+                          drawRect(
+                              brush = Brush.verticalGradient(
+                                  colors = listOf(
+                                      auraColor.copy(alpha = pulse * 0.16f),
+                                      Color.Transparent,
+                                      Color.Transparent,
+                                      auraColor.copy(alpha = pulse * 0.14f)
+                                  )
+                              )
+                          )
+                      }
+                  }
+
+                  // Draggable Floating Live Nova (Siri) / Domz Avatar & Quick Squad Switcher
+                  Column(
+                      horizontalAlignment = Alignment.End,
+                      modifier = Modifier
+                          .align(Alignment.TopEnd)
+                          .statusBarsPadding()
+                          .padding(top = 52.dp, end = 10.dp)
+                          .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
+                          .pointerInput(Unit) {
+                              detectDragGestures { change, dragAmount ->
+                                  change.consume()
+                                  offsetX += dragAmount.x
+                                  offsetY += dragAmount.y
+                              }
+                          }
+                  ) {
+                      if (minimized || isBoss) {
+                          Surface(
+                              shape = CircleShape,
+                              color = Color(0xDD060A08),
+                              border = BorderStroke(
+                                  1.5.dp,
+                                  if (isBoss) Color(0xFF64748B) else auraColor.copy(alpha = 0.85f)
+                              ),
+                              modifier = Modifier
+                                  .size(34.dp)
+                                  .clickable {
+                                      minimized = false
+                                      expanded = true
+                                  }
+                          ) {
+                              Box(contentAlignment = Alignment.Center) {
+                                  Text(
+                                      text = if (isBoss) "B" else if (isSiri) "S" else "D",
+                                      color = if (isBoss) Color(0xFF94A3B8) else auraColor,
+                                      fontSize = 12.sp,
+                                      fontWeight = FontWeight.ExtraBold
+                                  )
+                              }
+                          }
+                      } else {
+                          Surface(
+                              shape = CircleShape,
+                              color = if (isSiri) Color(0xF214040E) else Color(0xF2030A05),
+                              border = BorderStroke(
+                                  width = if (isSpeaking) 2.5.dp else 1.6.dp,
+                                  color = auraColor.copy(alpha = 0.92f)
+                              ),
+                              shadowElevation = 12.dp,
+                              modifier = Modifier
+                                  .size(76.dp)
+                                  .clickable { expanded = !expanded }
+                          ) {
+                              Box(
+                                  contentAlignment = Alignment.Center,
+                                  modifier = Modifier
+                                      .fillMaxSize()
+                                      .background(
+                                          Brush.radialGradient(
+                                              colors = listOf(
+                                                  auraColor.copy(alpha = if (isSpeaking) 0.34f else 0.18f),
+                                                  Color.Transparent
+                                              )
+                                          )
+                                      )
+                              ) {
+                                  Crossfade(targetState = isSiri, label = "persona_avatar_swap") { siriNow ->
+                                      if (siriNow) {
+                                          if (novaBitmap != null) {
+                                              Image(
+                                                  bitmap = novaBitmap,
+                                                  contentDescription = "Siri Nova Model",
+                                                  contentScale = ContentScale.Fit,
+                                                  modifier = Modifier
+                                                      .size(68.dp)
+                                                      .graphicsLayer {
+                                                          translationY = bobY
+                                                          scaleX = speakScale
+                                                          scaleY = speakScale
+                                                      }
+                                              )
+                                          } else {
+                                              FallbackSiriAvatar(isSpeaking = isSpeaking, modifier = Modifier.size(60.dp))
+                                          }
+                                      } else {
+                                          if (domzBitmap != null) {
+                                              Image(
+                                                  bitmap = domzBitmap,
+                                                  contentDescription = "MrDomz Model",
+                                                  contentScale = ContentScale.Fit,
+                                                  modifier = Modifier
+                                                      .size(68.dp)
+                                                      .graphicsLayer {
+                                                          translationY = bobY
+                                                          scaleX = speakScale
+                                                          scaleY = speakScale
+                                                      }
+                                              )
+                                          } else {
+                                              DomzMatrixRobotAvatar(isSpeaking = isSpeaking, modifier = Modifier.size(60.dp))
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+
+                          Spacer(modifier = Modifier.height(4.dp))
+
+                          Surface(
+                              shape = RoundedCornerShape(99.dp),
+                              color = Color(0xE8050807),
+                              border = BorderStroke(1.dp, auraColor.copy(alpha = 0.7f)),
+                              modifier = Modifier.clickable { expanded = !expanded }
+                          ) {
+                              Text(
+                                  text = when {
+                                      isSiri && isRoasting -> "SIRI ROAST"
+                                      isSiri -> "SIRI (NOVA)"
+                                      activeMode == "couple" -> "DOMZ x SIRI"
+                                      else -> "MRDOMZ"
+                                  },
+                                  color = auraColor,
+                                  fontSize = 9.sp,
+                                  fontWeight = FontWeight.ExtraBold,
+                                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                              )
+                          }
+                      }
+
+                      AnimatedVisibility(visible = expanded) {
+                          Surface(
+                              shape = RoundedCornerShape(16.dp),
+                              color = Color(0xF2080A0C),
+                              border = BorderStroke(1.2.dp, (if (isBoss) Color(0xFF64748B) else auraColor).copy(alpha = 0.75f)),
+                              shadowElevation = 12.dp,
+                              modifier = Modifier.padding(top = 6.dp)
+                          ) {
+                              Column(
+                                  modifier = Modifier.padding(8.dp),
+                                  horizontalAlignment = Alignment.End
+                              ) {
+                                  Row(
+                                      horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                      verticalAlignment = Alignment.CenterVertically
+                                  ) {
+                                      SquadModeChip(
+                                          label = "DOMZ",
+                                          selected = activeMode == "domz",
+                                          accent = Color(0xFF39FF14)
+                                      ) {
+                                          JarvisIdentity.setMode(context, "domz")
+                                          expanded = false
+                                      }
+                                      SquadModeChip(
+                                          label = "SIRI",
+                                          selected = activeMode == "siri",
+                                          accent = Color(0xFFFF2E93)
+                                      ) {
+                                          JarvisIdentity.setMode(context, "siri")
+                                          JarvisIdentity.bumpBondXp(context, 1)
+                                          expanded = false
+                                      }
+                                      SquadModeChip(
+                                          label = "COUPLE",
+                                          selected = activeMode == "couple",
+                                          accent = Color(0xFFD946EF)
+                                      ) {
+                                          JarvisIdentity.setMode(context, "couple")
+                                          JarvisIdentity.bumpBondXp(context, 2)
+                                          expanded = false
+                                      }
+                                      SquadModeChip(
+                                          label = "BOSS",
+                                          selected = activeMode == "boss",
+                                          accent = Color(0xFF94A3B8)
+                                      ) {
+                                          JarvisIdentity.setMode(context, "boss")
+                                          expanded = false
+                                      }
+                                  }
+
+                                  Spacer(modifier = Modifier.height(6.dp))
+
+                                  Row(
+                                      verticalAlignment = Alignment.CenterVertically,
+                                      horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                  ) {
+                                      val xp = JarvisIdentity.bondXp(context)
+                                      Text(
+                                          text = JarvisIdentity.bondRank(xp),
+                                          color = Color(0xFFCBD5E1),
+                                          fontSize = 10.sp,
+                                          fontWeight = FontWeight.SemiBold
+                                      )
+                                      Text(
+                                          text = "HIDE",
+                                          color = Color(0xFF94A3B8),
+                                          fontSize = 10.sp,
+                                          fontWeight = FontWeight.Bold,
+                                          modifier = Modifier
+                                              .clip(RoundedCornerShape(6.dp))
+                                              .background(Color(0xFF1E293B))
+                                              .clickable {
+                                                  minimized = true
+                                                  expanded = false
+                                              }
+                                              .padding(horizontal = 6.dp, vertical = 2.dp)
+                                      )
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          private fun SquadModeChip(
+              label: String,
+              selected: Boolean,
+              accent: Color,
+              onClick: () -> Unit
+          ) {
+              Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier
+                      .clip(RoundedCornerShape(10.dp))
+                      .background(if (selected) accent.copy(alpha = 0.25f) else Color(0xFF11161A))
+                      .border(
+                          width = 1.dp,
+                          color = if (selected) accent else Color(0xFF28323B),
+                          shape = RoundedCornerShape(10.dp)
+                      )
+                      .clickable(onClick = onClick)
+                      .padding(horizontal = 8.dp, vertical = 5.dp)
+              ) {
+                  Text(
+                      text = label,
+                      color = if (selected) accent else Color(0xFF94A3B8),
+                      fontSize = 10.sp,
+                      fontWeight = FontWeight.ExtraBold
+                  )
+              }
+          }
+
+          @Composable
+          private fun DomzMatrixRobotAvatar(
+              isSpeaking: Boolean,
+              modifier: Modifier = Modifier
+          ) {
+              Canvas(modifier = modifier) {
+                  val w = size.width
+                  val h = size.height
+                  val neon = Color(0xFF39FF14)
+                  drawRoundRect(
+                      color = Color(0xFF141D26),
+                      topLeft = Offset(w * 0.20f, h * 0.22f),
+                      size = Size(w * 0.60f, h * 0.42f),
+                      cornerRadius = CornerRadius(16f, 16f)
+                  )
+                  drawRoundRect(
+                      color = Color(0xFF020504),
+                      topLeft = Offset(w * 0.26f, h * 0.28f),
+                      size = Size(w * 0.48f, h * 0.30f),
+                      cornerRadius = CornerRadius(12f, 12f)
+                  )
+                  drawOval(neon, Offset(w * 0.34f, h * 0.37f), Size(w * 0.11f, h * 0.07f))
+                  drawOval(neon, Offset(w * 0.55f, h * 0.37f), Size(w * 0.11f, h * 0.07f))
+                  drawArc(
+                      color = neon,
+                      startAngle = 15f,
+                      sweepAngle = 150f,
+                      useCenter = false,
+                      topLeft = Offset(w * 0.43f, h * 0.44f),
+                      size = Size(w * 0.14f, if (isSpeaking) h * 0.08f else h * 0.05f),
+                      style = Stroke(width = 3.2f, cap = StrokeCap.Round)
+                  )
+              }
+          }
+
+          @Composable
+          private fun FallbackSiriAvatar(
+              isSpeaking: Boolean,
+              modifier: Modifier = Modifier
+          ) {
+              Canvas(modifier = modifier) {
+                  val w = size.width
+                  val h = size.height
+                  val pink = Color(0xFFFF2E93)
+                  val earL = Path().apply {
+                      moveTo(w * 0.22f, h * 0.28f); lineTo(w * 0.24f, h * 0.09f); lineTo(w * 0.40f, h * 0.22f); close()
+                  }
+                  val earR = Path().apply {
+                      moveTo(w * 0.78f, h * 0.28f); lineTo(w * 0.76f, h * 0.09f); lineTo(w * 0.60f, h * 0.22f); close()
+                  }
+                  drawPath(earL, pink); drawPath(earR, pink)
+                  drawRoundRect(
+                      color = Color(0xFF1A1424),
+                      topLeft = Offset(w * 0.20f, h * 0.22f),
+                      size = Size(w * 0.60f, h * 0.42f),
+                      cornerRadius = CornerRadius(16f, 16f)
+                  )
+                  drawOval(Color(0xFFFF9BD2), Offset(w * 0.34f, h * 0.37f), Size(w * 0.11f, h * 0.07f))
+                  drawOval(Color(0xFFFF9BD2), Offset(w * 0.55f, h * 0.37f), Size(w * 0.11f, h * 0.07f))
+                  drawArc(
+                      color = pink,
+                      startAngle = 15f,
+                      sweepAngle = 150f,
+                      useCenter = false,
+                      topLeft = Offset(w * 0.43f, h * 0.44f),
+                      size = Size(w * 0.14f, if (isSpeaking) h * 0.08f else h * 0.05f),
+                      style = Stroke(width = 3.2f, cap = StrokeCap.Round)
+                  )
+              }
+          }
+          KTEOF
+
+      - name: Auto-Wire Native Nova Model Switch & Verify Voice Hooks
+        run: |
+          python3 - << 'PYEOF'
+          import os, re
+
+          root = "app/src/main/java/ai/skydive/agent"
+
+          # 1. Log where jarvis_nova_body & "nova" exist in the codebase
+          nova_files = []
+          for dirpath, _, filenames in os.walk(root):
+              for fn in sorted(filenames):
+                  if not fn.endswith(".kt") or fn in ("MrDomzLiveAvatarTheme.kt", "MrDomzLiveSpeaker.kt", "JarvisIdentity.kt"):
+                      continue
+                  fp = os.path.join(dirpath, fn)
+                  with open(fp, "r", encoding="utf-8") as f:
+                      txt = f.read()
+                  if "jarvis_nova" in txt or '"nova"' in txt.lower():
+                      nova_files.append(fp)
+
+          print(f"[NOVA SCAN] Found {len(nova_files)} native files referencing nova:")
+          for fp in nova_files:
+              print("  *", fp)
+
+          # 2. Safely bridge native avatar selection to Siri -> Nova when Siri is speaking
+          patched_nova = []
+          for fp in nova_files:
+              with open(fp, "r", encoding="utf-8") as f:
+                  src = f.read()
+              if "MrDomzLiveSpeaker.isSiriActive" in src:
+                  continue
+              new_src = src
+              # Pattern A: someExpr.equals("nova", ignoreCase = true)
+              new_src, c1 = re.subn(
+                  r'([A-Za-z0-9_.)]+\.equals\(\s*"nova"\s*(?:,\s*ignoreCase\s*=\s*true\s*)?\))',
+                  r'(\1 || ai.skydive.agent.core.MrDomzLiveSpeaker.isSiriActive())',
+                  new_src
+              )
+              # Pattern B: someVar == "nova"
+              new_src, c2 = re.subn(
+                  r'(\b[A-Za-z_][A-Za-z0-9_.]*\s*==\s*"nova")',
+                  r'(\1 || ai.skydive.agent.core.MrDomzLiveSpeaker.isSiriActive())',
+                  new_src
+              )
+              if (c1 + c2) > 0 and new_src != src:
+                  with open(fp, "w", encoding="utf-8") as f:
+                      f.write(new_src)
+                  patched_nova.append((fp, c1 + c2))
+
+          print(f"[NOVA WIRE] Bridged native nova checks in {len(patched_nova)} files:")
+          for fp, cnt in patched_nova:
+              print(f"  + {fp} ({cnt} hooks)")
+
+          # 3. Ensure Voice TTS speak() calls are cleanly routed through mute-proof speakSmart
+          def hook_tts_speak(src):
+              pat = re.compile(r'\b([A-Za-z_][A-Za-z0-9_]*)\s*(\??)\.\s*speak\s*\(')
+              out = []
+              last = 0
+              count = 0
+              for m in pat.finditer(src):
+                  var_name = m.group(1)
+                  if not re.search(r'(?i)(tts|speech)', var_name):
+                      continue
+                  i = m.end()
+                  depth = 1
+                  commas = 0
+                  in_str = False
+                  while i < len(src) and depth > 0:
+                      ch = src[i]
+                      if in_str:
+                          if ch == '\\':
+                              i += 2
+                              continue
+                          if ch == '"':
+                              in_str = False
+                      else:
+                          if ch == '"':
+                              in_str = True
+                          elif ch in '([{':
+                              depth += 1
+                          elif ch in ')]}':
+                              depth -= 1
+                          elif ch == ',' and depth == 1:
+                              commas += 1
+                      i += 1
+                  if depth == 0 and commas in (2, 3):
+                      out.append(src[last:m.start()])
+                      out.append(f'ai.skydive.agent.core.MrDomzLiveSpeaker.speakSmart({var_name}, ')
+                      last = m.end()
+                      count += 1
+              out.append(src[last:])
+              return ''.join(out), count
+
+          voice_dir = os.path.join(root, "voice")
+          if os.path.isdir(voice_dir):
+              for fn in sorted(os.listdir(voice_dir)):
+                  if not fn.endswith(".kt"):
+                      continue
+                  fp = os.path.join(voice_dir, fn)
+                  with open(fp, "r", encoding="utf-8") as f:
+                      c = f.read()
+                  if "MrDomzLiveSpeaker.speakSmart" in c:
+                      print(f"[VOICE] Already wired: {fn}")
+                  elif "android.speech.tts.TextToSpeech" in c:
+                      nc, cnt = hook_tts_speak(c)
+                      if cnt > 0:
+                          with open(fp, "w", encoding="utf-8") as f:
+                              f.write(nc)
+                          print(f"[VOICE] Newly wired: {fn} ({cnt} speak calls)")
+
+          # 4. Bump Version to 3.1.0-DomzSiri-Nova
+          gradle_path = "app/build.gradle.kts"
+          if os.path.exists(gradle_path):
+              with open(gradle_path, "r", encoding="utf-8") as f:
+                  g = f.read()
+              g2 = re.sub(r'versionName\s*=\s*"[^"]*"', 'versionName = "3.1.0-DomzSiri-Nova"', g, count=1)
+              if g2 != g:
+                  with open(gradle_path, "w", encoding="utf-8") as f:
+                      f.write(g2)
+                  print("[VERSION] Updated versionName to 3.1.0-DomzSiri-Nova")
+          PYEOF
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Verify Kotlin Compilation (Auto Self-Heal Guard)
+        run: |
+          chmod +x gradlew
+          if ./gradlew compileSideloadDebugKotlin; then
+            echo "=== MRDOMZ v3.1 (NOVA SIRI + VOICE SOUND FIX) COMPILED CLEANLY ==="
+          else
+            echo "::warning::Native nova regex hook hit an edge case. Keeping Nova Stage + Voice Fix and reverting native patch..."
+            git checkout -- app/src/main/java/ai/skydive/agent/overlay/ app/src/main/java/ai/skydive/agent/ui/Jarvis* 2>/dev/null || true
+            ./gradlew compileSideloadDebugKotlin
+          fi
+
+      - name: Save MrDomz v3.1 to repo
+        run: |
+          git config user.name "DravenFr-Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "MrDomz v3.1: Fix Voice Muting + Map Built-in Nova Model to Siri"
+            git push || echo "::warning::Could not push back to repo, continuing with APK build."
+          fi
+
+      - name: Build Final MrDomz v3.1 APK
+        run: |
+          ./gradlew assembleSideloadDebug
+
+      - name: Upload Final MrDomz v3.1 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MrDomz-v3.1-Nova-VoiceFix-APK
+          path: app/build/outputs/apk/sideload/debug/*.apk
+          if-no-files-found: error
