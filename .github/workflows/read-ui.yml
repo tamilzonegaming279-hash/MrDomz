@@ -1,0 +1,36 @@
+name: Read MrDomz Core UI Files
+
+on:
+  push:
+    paths:
+      - '.github/workflows/read-ui.yml'
+  workflow_dispatch:
+
+jobs:
+  read-ui:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Print Core UI and Identity Files
+        run: |
+          echo "===== 1. SkydiveTheme.kt ====="
+          cat app/src/main/java/ai/skydive/agent/ui/theme/SkydiveTheme.kt
+
+          echo ""
+          echo "===== 2. CreatorChannelRow.kt ====="
+          cat app/src/main/java/ai/skydive/agent/ui/CreatorChannelRow.kt
+
+          echo ""
+          echo "===== 3. JarvisIdentity.kt ====="
+          cat app/src/main/java/ai/skydive/agent/core/JarvisIdentity.kt
+
+          echo ""
+          echo "===== 4. DeepDiveThinkingIndicator.kt ====="
+          cat app/src/main/java/ai/skydive/agent/ui/DeepDiveThinkingIndicator.kt
+
+          echo ""
+          echo "===== 5. SkydiveWingedVisorUi.kt (Colors & Theme) ====="
+          sed -n '90,210p' app/src/main/java/ai/skydive/agent/ui/SkydiveWingedVisorUi.kt
