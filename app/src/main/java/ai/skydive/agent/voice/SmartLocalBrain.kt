@@ -695,7 +695,7 @@ object SmartLocalBrain {
                 } else {
                     res["detail"]?.jsonPrimitive?.contentOrNull
                         ?: res["status"]?.jsonPrimitive?.contentOrNull
-                        ?: "Open a reel, check Screen Control and make sure Deepx is not paused."
+                        ?: "Open a reel, check Screen Control and make sure MrDomz is not paused."
                 }
             }
             return ReflexResult(true, reply, reelMatch.kind, fastSpeech = true)

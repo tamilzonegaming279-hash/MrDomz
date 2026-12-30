@@ -148,7 +148,7 @@ class ParallelKnowledgeMatrixTest {
         val setup = json.parseToJsonElement(
             GeminiLiveTranscribeClient.buildSetupJson(
                 languageCodes = emptyList(),
-                customVocabulary = listOf("Ratan Tata", "Ratan Tata", "Deepx", "  ")
+                customVocabulary = listOf("Ratan Tata", "Ratan Tata", "MrDomz", "  ")
             )
         ).jsonObject["setup"]!!.jsonObject
         assertEquals("models/gemini-3.5-transcribe-live", setup["model"]!!.jsonPrimitive.content)
@@ -157,7 +157,7 @@ class ParallelKnowledgeMatrixTest {
         val tr = setup["inputAudioTranscription"]!!.jsonObject
         assertEquals(0, tr["languageCodes"]!!.jsonArray.size)
         val vocab = tr["customVocabulary"]!!.jsonArray.map { it.jsonPrimitive.content }
-        assertEquals(listOf("Ratan Tata", "Deepx"), vocab)
+        assertEquals(listOf("Ratan Tata", "MrDomz"), vocab)
 
         val end = json.parseToJsonElement(GeminiLiveTranscribeClient.buildEndPacket()).jsonObject
         assertEquals(true, end["realtimeInput"]!!.jsonObject["audioStreamEnd"]!!.jsonPrimitive.booleanOrNull)

@@ -85,10 +85,10 @@ Google Play Protect locks that toggle whenever **any** cellular call or VoIP/mic
 
 ### Why `"Restricted setting"` / Missing `⋮` Three Dots Happens on Android 13–16
 Android checks `PackageInstaller.PackageSource` and hides the top-right **`⋮ → Allow restricted settings`** menu in **App info** until you trigger the block once:
-1. Open **Settings → Accessibility** *(on Oppo/Realme/OnePlus: Settings → Additional settings → Accessibility → Downloaded apps)* → **Deepx Screen Control**.
+1. Open **Settings → Accessibility** *(on Oppo/Realme/OnePlus: Settings → Additional settings → Accessibility → Downloaded apps)* → **MrDomz Screen Control**.
 2. Tap the switch **once** → Android shows **"Restricted setting"** → tap **OK**.
-3. Open **Deepx App info** → tap **`⋮` (top right) → Allow restricted settings** → confirm PIN/fingerprint.
-4. Return to **Accessibility → Deepx Screen Control** and toggle it **ON**.
+3. Open **MrDomz App info** → tap **`⋮` (top right) → Allow restricted settings** → confirm PIN/fingerprint.
+4. Return to **Accessibility → MrDomz Screen Control** and toggle it **ON**.
 
 > On some **Android 15/16** OEM builds, the `⋮` menu is hidden entirely for raw file-manager sideloads. In that case, uninstall and install via a Play Store session installer (e.g., **SAI** or **APKMirror Installer**) or via computer:
 > ```bash

@@ -4586,7 +4586,7 @@ class PhoneAgentBackend(internal val context: Context) : McpBackend {
         }
         return SkydiveAccessibilityService.instance
             ?: throw ToolError(
-                "Screen Control isn't turned on yet — enable Deepx in Permissions so I can help on screen.",
+                "Screen Control isn't turned on yet — enable MrDomz in Permissions so I can help on screen.",
                 "accessibility_disabled"
             )
     }

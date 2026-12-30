@@ -17,7 +17,7 @@ class DeepDiveQuickTileService : TileService() {
     override fun onStartListening() {
         super.onStartListening()
         qsTile?.apply {
-            label = "Deepx"
+            label = "MrDomz"
             state = if (McpState.isInLiveCall.value) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 subtitle = if (McpState.isInLiveCall.value) "Live" else "Tap to talk"

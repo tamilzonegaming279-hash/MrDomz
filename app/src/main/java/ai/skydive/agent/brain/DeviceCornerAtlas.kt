@@ -48,7 +48,7 @@ object DeviceCornerAtlas {
             key.contains("overlay") || key.contains("display over") || key.contains("draw over") ->
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri) to "Display Over Other Apps"
             key.contains("app info") || key.contains("restricted") || key.contains("app detail") ->
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri) to "Deepx App Info"
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri) to "MrDomz App Info"
             key.contains("notification access") || key.contains("notification listener") ->
                 Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) to "Notification Access"
             key.contains("dnd") || key.contains("do not disturb") ->

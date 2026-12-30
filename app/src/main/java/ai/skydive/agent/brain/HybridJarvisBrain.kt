@@ -1177,7 +1177,7 @@ Return 2 to 4 clear sequential beats. Never include markdown or extra commentary
                     sessionId = sessionId,
                     cognitiveMode = cognitiveMode,
                     isLongTask = isLongTask,
-                    extraHeaders = mapOf("HTTP-Referer" to "https://deepx.ai", "X-Title" to "Deepx"),
+                    extraHeaders = mapOf("HTTP-Referer" to "https://deepx.ai", "X-Title" to "MrDomz"),
                     onDelta = onDelta
                 )
             BrainProviderType.GROQ_FREE ->

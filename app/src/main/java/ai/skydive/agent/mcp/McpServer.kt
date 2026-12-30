@@ -107,7 +107,7 @@ class McpServer(
         val SUPPORTED_PROTOCOLS = setOf("2025-03-26", "2025-06-18", "2025-11-25")
         const val SERVER_NAME = "skydive-phone"
         const val SERVER_VERSION = "3.5.0"
-        const val SERVER_INSTRUCTIONS = "Deepx 3.27 Android phone agent (UI tree, ordinal select_screen_item, cross-script EN/HI tap_text, 0-1000 tap_normalized, 3-pass draw_visual_ink, OCR, macros, notifications, torch, timers, 1-tap safe comms)."
+        const val SERVER_INSTRUCTIONS = "MrDomz 3.27 Android phone agent (UI tree, ordinal select_screen_item, cross-script EN/HI tap_text, 0-1000 tap_normalized, 3-pass draw_visual_ink, OCR, macros, notifications, torch, timers, 1-tap safe comms)."
 
         private const val MAX_BODY_BYTES = 8 * 1024 * 1024
         private const val MAX_HEADER_LINE_BYTES = 16 * 1024

@@ -320,7 +320,7 @@ private fun CharacterPickerBottomSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Choose Your Deepx",
+                text = "Choose Your MrDomz",
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -501,7 +501,7 @@ fun ConnectScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Connect Deepx to AntiGem on another device, or skip this step.",
+                text = "Connect MrDomz to AntiGem on another device, or skip this step.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -903,7 +903,7 @@ fun PermissionsScreen(
                 PermissionCard(
                     icon = Icons.Rounded.TouchApp,
                     title = "Screen Control (Accessibility)",
-                    description = "Turn on first — lets Deepx tap, scroll & control apps when you ask",
+                    description = "Turn on first — lets MrDomz tap, scroll & control apps when you ask",
                     granted = permissions.screenControl,
                     onClick = onRequestAccessibility
                 )
@@ -951,7 +951,7 @@ fun PermissionsScreen(
                                 )
                             }
                             Text(
-                                text = "1. Tap Screen Control → tap Deepx Screen Control once (shows 'Restricted setting' or 'App was denied access'). 2. Tap Open App Info (⋮) → top-right ⋮ → Allow restricted settings. 3. Return to Screen Control & switch ON.",
+                                text = "1. Tap Screen Control → tap MrDomz Screen Control once (shows 'Restricted setting' or 'App was denied access'). 2. Tap Open App Info (⋮) → top-right ⋮ → Allow restricted settings. 3. Return to Screen Control & switch ON.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -989,7 +989,7 @@ fun PermissionsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Allow the microphone to talk with Deepx. During a call, switch apps to keep your companion in a small floating window.",
+                        text = "Allow the microphone to talk with MrDomz. During a call, switch apps to keep your companion in a small floating window.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
@@ -1000,7 +1000,7 @@ fun PermissionsScreen(
             PermissionCard(
                 icon = Icons.Rounded.Mic,
                 title = "Microphone",
-                description = "Talk to Deepx for voice calls and spoken commands",
+                description = "Talk to MrDomz for voice calls and spoken commands",
                 granted = permissions.microphone,
                 onClick = onRequestMic
             )
@@ -1295,7 +1295,7 @@ fun VoiceSetupScreen(
 
             Spacer(modifier = Modifier.height(18.dp))
             Text(
-                text = "Choose Your Deepx",
+                text = "Choose Your MrDomz",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.fillMaxWidth()
@@ -1824,10 +1824,10 @@ fun ConnectedHomeScreen(
     }
 
     val voiceHintChips = remember {
-        listOf("Who is Elon Musk?", "Open YouTube", "Hi Deepx!")
+        listOf("Who is Elon Musk?", "Open YouTube", "Hi MrDomz!")
     }
     val chatStarterChips = remember {
-        listOf("Who is Elon Musk?", "Explain black holes", "Hi Deepx!")
+        listOf("Who is Elon Musk?", "Explain black holes", "Hi MrDomz!")
     }
 
     val isDarkStudio = MaterialTheme.colorScheme.background.luminance() < 0.45f
@@ -2695,7 +2695,7 @@ fun ConnectedHomeScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("About you and your preferences", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "Tell Deepx your name, what you do, and how to reply — saved automatically.",
+                                text = "Tell MrDomz your name, what you do, and how to reply — saved automatically.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2707,7 +2707,7 @@ fun ConnectedHomeScreen(
                                 AgentPrefs.setUserName(context, it)
                             },
                             label = { Text("Your name") },
-                            placeholder = { Text("e.g. Dipesh") },
+                            placeholder = { Text("e.g. DravenFr (Naveen)") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -2776,7 +2776,7 @@ fun ConnectedHomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text("What Deepx remembers", style = MaterialTheme.typography.titleMedium)
+                                Text("What MrDomz remembers", style = MaterialTheme.typography.titleMedium)
                                 val pinnedCount = memItems.count { it.mode == ai.skydive.agent.core.MemoryMode.ALWAYS }
                                 val smartCount = memItems.size - pinnedCount
                                 Text(
@@ -2870,7 +2870,7 @@ fun ConnectedHomeScreen(
                             OutlinedTextField(
                                 value = memTextInput,
                                 onValueChange = { memTextInput = it },
-                                label = { Text("What should Deepx remember?") },
+                                label = { Text("What should MrDomz remember?") },
                                 placeholder = { Text("e.g. I love Mahabharat and concise Hinglish replies.") },
                                 minLines = 2,
                                 maxLines = 4,
@@ -3343,7 +3343,7 @@ fun ConnectedHomeScreen(
                                                 localTtsHint = if (ok) {
                                                     "Connected! Using $localTtsVoice with zero API key."
                                                 } else {
-                                                    "Server not reachable — run server/chatterbox_tts_server.py on Mac/PC, or Deepx uses Free Google HD Voice."
+                                                    "Server not reachable — run server/chatterbox_tts_server.py on Mac/PC, or MrDomz uses Free Google HD Voice."
                                                 }
                                             }
                                         }
@@ -3433,7 +3433,7 @@ fun ConnectedHomeScreen(
                 Text("Conversation style", style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Choose how formal or friendly Deepx sounds.",
+                    text = "Choose how formal or friendly MrDomz sounds.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -3529,7 +3529,7 @@ fun ConnectedHomeScreen(
                                         } else ""
                                         "Running ${liteRtState.loadedModel} on ${(liteRtState.activeBackend ?: backendPref).uppercase()} · Load ${liteRtState.loadMs} ms$speedTag"
                                     }
-                                    runtimeReady && LocalModelManager.activeReadyModel(context) != null -> "Ready · ${LocalModelManager.activeReadyModel(context)?.displayName} runs directly inside Deepx (GPU with CPU fallback)."
+                                    runtimeReady && LocalModelManager.activeReadyModel(context) != null -> "Ready · ${LocalModelManager.activeReadyModel(context)?.displayName} runs directly inside MrDomz (GPU with CPU fallback)."
                                     else -> "Runs Qwen 3, Qwen 2.5 & Gemma 4 right on your phone (AntiGem's LiteRT-LM ${LocalModelManager.RUNTIME_VERSION} engine) — zero Termux, zero API key."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
@@ -3557,7 +3557,7 @@ fun ConnectedHomeScreen(
                                         color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.pressBounce {
                                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            cm.setPrimaryClip(ClipData.newPlainText("Deepx LiteRT-LM Error", err))
+                                            cm.setPrimaryClip(ClipData.newPlainText("MrDomz LiteRT-LM Error", err))
                                             modelFeedback = "Copied error details!"
                                         }
                                     )
@@ -4187,7 +4187,7 @@ fun ConnectedHomeScreen(
                     Column {
                         Text("Phone controls", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "Choose how Deepx controls apps, reads the screen and uses phone tools.",
+                            text = "Choose how MrDomz controls apps, reads the screen and uses phone tools.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -4212,7 +4212,7 @@ fun ConnectedHomeScreen(
                         Text("Automation Studio", style = MaterialTheme.typography.titleMedium)
                         Text(
                             text = if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) {
-                                "Choose whether Deepx can call, reply to messages or scroll videos."
+                                "Choose whether MrDomz can call, reply to messages or scroll videos."
                             } else {
                                 "Set up calls, message drafts and shortcuts."
                             },
@@ -4263,7 +4263,7 @@ fun ConnectedHomeScreen(
                     Column {
                         Text("Show Floating Robot", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "Reopen the floating 3D Deepx icon after tapping Quit",
+                            text = "Reopen the floating 3D MrDomz icon after tapping Quit",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -4306,7 +4306,7 @@ fun ConnectedHomeScreen(
                                 PermissionCard(
                                     icon = Icons.Rounded.Layers,
                                     title = "Floating Overlay",
-                                    description = "Floating 3D Deepx robot & 1-tap Stop over other apps",
+                                    description = "Floating 3D MrDomz robot & 1-tap Stop over other apps",
                                     granted = permissions.floatingHelper,
                                     onClick = onRequestPermissionOverlay
                                 )
@@ -5276,11 +5276,11 @@ private fun LivingVoiceOrbPanel(
                 else -> Icons.Rounded.Call
             }
             val ctaLabel = when {
-                isPaused -> "Resume Deepx"
+                isPaused -> "Resume MrDomz"
                 orbState == VoiceOrbState.LISTENING -> "Live · Tap to Open"
                 orbState == VoiceOrbState.THINKING -> "Thinking… · Cancel"
                 orbState == VoiceOrbState.SPEAKING -> "Interrupt"
-                else -> "Talk to Deepx"
+                else -> "Talk to MrDomz"
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -5695,7 +5695,7 @@ private fun AnimatedLiveCaptionCard(
         isPaused -> "Paused"
         orbState == VoiceOrbState.LISTENING -> "I'm listening"
         orbState == VoiceOrbState.THINKING -> "Thinking"
-        orbState == VoiceOrbState.SPEAKING -> "Deepx is speaking"
+        orbState == VoiceOrbState.SPEAKING -> "MrDomz is speaking"
         else -> if (ownerName.isNotEmpty()) "Here for you, $ownerName" else "Your personal assistant"
     }
     val offlineText by ai.skydive.agent.brain.HybridJarvisBrain.streamingReply.collectAsState()
@@ -5704,7 +5704,7 @@ private fun AnimatedLiveCaptionCard(
     } else ""
     val displayCaption = when {
         orbState == VoiceOrbState.THINKING && !isPaused -> offlineText.ifBlank { thinkingStage }
-        orbState == VoiceOrbState.IDLE && !isPaused && (caption.isBlank() || caption.equals("Tap to talk anytime", ignoreCase = true) || caption.equals("Jarvis ready", ignoreCase = true) || caption.equals("Deepx ready", ignoreCase = true)) ->
+        orbState == VoiceOrbState.IDLE && !isPaused && (caption.isBlank() || caption.equals("Tap to talk anytime", ignoreCase = true) || caption.equals("Jarvis ready", ignoreCase = true) || caption.equals("MrDomz ready", ignoreCase = true)) ->
             if (ownerName.isNotEmpty()) "Ask anything, $ownerName — I remember your context." else "Ask anything — I remember your context."
         else -> caption
     }
@@ -6050,7 +6050,7 @@ fun RestrictedSettingsGuideDialog(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "Android locks Accessibility for APK downloads until you allow restricted settings once. Deepx auto-hides its floating overlay so nothing blocks taps.",
+                    "Android locks Accessibility for APK downloads until you allow restricted settings once. MrDomz auto-hides its floating overlay so nothing blocks taps.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -6108,7 +6108,7 @@ fun RestrictedSettingsGuideDialog(
                         ) {
                             Text("1. Tap the greyed-out switch FIRST", style = MaterialTheme.typography.labelLarge)
                             Text(
-                                "Open Accessibility (on Oppo/Realme/OnePlus: Settings → Additional settings → Accessibility → Downloaded apps) → tap Deepx Screen Control once so Android shows 'Restricted setting' or 'App was denied access'. That unlocks the hidden ⋮ menu in App Info.",
+                                "Open Accessibility (on Oppo/Realme/OnePlus: Settings → Additional settings → Accessibility → Downloaded apps) → tap MrDomz Screen Control once so Android shows 'Restricted setting' or 'App was denied access'. That unlocks the hidden ⋮ menu in App Info.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -6173,9 +6173,9 @@ fun RestrictedSettingsGuideDialog(
                             modifier = Modifier.padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("3. Return & switch Deepx ON", style = MaterialTheme.typography.labelLarge, color = SoftGreen)
+                            Text("3. Return & switch MrDomz ON", style = MaterialTheme.typography.labelLarge, color = SoftGreen)
                             Text(
-                                "Go back to Screen Control → Deepx Screen Control → toggle ON.",
+                                "Go back to Screen Control → MrDomz Screen Control → toggle ON.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -6193,7 +6193,7 @@ fun RestrictedSettingsGuideDialog(
                         ) {
                             Text("Option A · Android 15/16 (If ⋮ is completely hidden)", style = MaterialTheme.typography.labelLarge)
                             Text(
-                                "On some OnePlus, Oppo, Realme, Vivo & Xiaomi Android 15/16 phones, raw APK installs hide the ⋮ button. Uninstall Deepx, install 'APKMirror Installer' or 'SAI (Split APKs Installer)' from Google Play, then install the DeepX APK through it — Android unlocks Screen Control cleanly!",
+                                "On some OnePlus, Oppo, Realme, Vivo & Xiaomi Android 15/16 phones, raw APK installs hide the ⋮ button. Uninstall MrDomz, install 'APKMirror Installer' or 'SAI (Split APKs Installer)' from Google Play, then install the DeepX APK through it — Android unlocks Screen Control cleanly!",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -6357,7 +6357,7 @@ private fun DirectChatPanel(
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = "Deepx",
+                            contentDescription = "MrDomz",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(28.dp)
                         )
@@ -6447,7 +6447,7 @@ private fun DirectChatPanel(
                                         .background(SoftGreen)
                                 )
                                 Text(
-                                    text = "Deepx",
+                                    text = "MrDomz",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -6616,7 +6616,7 @@ private fun DirectChatPanel(
                 OutlinedTextField(
                     value = draftText,
                     onValueChange = onDraftChange,
-                    placeholder = { Text("Ask Deepx anything…") },
+                    placeholder = { Text("Ask MrDomz anything…") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(

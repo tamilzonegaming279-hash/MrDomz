@@ -275,7 +275,7 @@ object SystemSettingsHub {
             PermissionChecker.openWriteSettings(context)
             return SettingActionResult(
                 ok = false,
-                detail = "Please allow 'Modify system settings' for Deepx on the screen that just opened.",
+                detail = "Please allow 'Modify system settings' for MrDomz on the screen that just opened.",
                 permissionOpened = true
             )
         }
@@ -313,7 +313,7 @@ object SystemSettingsHub {
             PermissionChecker.openWriteSettings(context)
             return SettingActionResult(
                 ok = false,
-                detail = "Allow 'Modify system settings' for Deepx to change screen timeout.",
+                detail = "Allow 'Modify system settings' for MrDomz to change screen timeout.",
                 permissionOpened = true
             )
         }
@@ -327,7 +327,7 @@ object SystemSettingsHub {
             PermissionChecker.openWriteSettings(context)
             return SettingActionResult(
                 ok = false,
-                detail = "Allow 'Modify system settings' for Deepx to change auto-rotate.",
+                detail = "Allow 'Modify system settings' for MrDomz to change auto-rotate.",
                 permissionOpened = true
             )
         }
@@ -347,7 +347,7 @@ object SystemSettingsHub {
             PermissionChecker.openDndSettings(context)
             return SettingActionResult(
                 ok = false,
-                detail = "Allow Do Not Disturb access for Deepx on the screen that just opened.",
+                detail = "Allow Do Not Disturb access for MrDomz on the screen that just opened.",
                 permissionOpened = true
             )
         }

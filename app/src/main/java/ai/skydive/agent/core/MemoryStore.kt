@@ -273,7 +273,7 @@ object MemoryStore {
     private fun writeIndexLocked(context: Context, all: List<AgentMemoryItem>) {
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val md = buildString {
-            appendLine("# Deepx Agent Memory")
+            appendLine("# MrDomz Agent Memory")
             appendLine()
             if (all.isEmpty()) {
                 appendLine("No memories saved yet.")
@@ -629,9 +629,9 @@ object MemoryStore {
             val timeLabel = SimpleDateFormat("HH:mm", Locale.US).format(Date())
             val file = File(dir, "$dayName.md")
             val entry = buildString {
-                if (!file.exists()) appendLine("# Deepx Chat History — $dayName\n")
+                if (!file.exists()) appendLine("# MrDomz Chat History — $dayName\n")
                 appendLine("**$timeLabel You:** $cleanUser")
-                if (cleanReply.isNotEmpty()) appendLine("**$timeLabel Deepx:** $cleanReply")
+                if (cleanReply.isNotEmpty()) appendLine("**$timeLabel MrDomz:** $cleanReply")
                 appendLine()
             }
             runCatching { file.appendText(entry) }

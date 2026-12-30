@@ -37,7 +37,7 @@ class JarvisIdentityTest {
 
     @Test fun unrelatedSpeechCannotChangeNames() {
         for (text in listOf("I'll call you later", "I'll call you back", "My name is Arjun",
-            "Tell her who are you", "Your new name is X and click Send", "I'll call you Deepx"))
+            "Tell her who are you", "Your new name is X and click Send", "I'll call you MrDomz"))
             assertNull(JarvisIdentity.reply(context, text))
     }
 

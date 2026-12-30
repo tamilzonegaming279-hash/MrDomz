@@ -241,7 +241,7 @@ object SmartVoiceKeyHub {
                 KeyDetectionResult(
                     ok = true,
                     kind = kind,
-                    message = "OpenRouter key saved for Deepx Brain! Paste a Gemini or Cartesia key anytime to upgrade voice."
+                    message = "OpenRouter key saved for MrDomz Brain! Paste a Gemini or Cartesia key anytime to upgrade voice."
                 )
             }
 
@@ -252,7 +252,7 @@ object SmartVoiceKeyHub {
                 KeyDetectionResult(
                     ok = true,
                     kind = kind,
-                    message = "Groq key saved for Deepx Brain! Paste a Gemini or Cartesia key anytime to upgrade voice."
+                    message = "Groq key saved for MrDomz Brain! Paste a Gemini or Cartesia key anytime to upgrade voice."
                 )
             }
 

@@ -21,7 +21,7 @@ import ai.skydive.agent.R
 @Composable
 internal fun CreatorChannelRow(youtube: Boolean, original: Boolean, open: () -> Unit) {
     val platform = if (youtube) "YouTube" else "WhatsApp"
-    val title = if (!original) "$platform channel" else if (youtube) "Dipeshkyd" else "Deep X"
+    val title = if (!original) "$platform channel" else if (youtube) "DravenFr" else "Deep X"
     val action = if (youtube) "Subscribe" else "Follow"
     val dark = MaterialTheme.colorScheme.surface.luminance() < .45f
     val ink = if (dark) Color.White else Color(0xFF101010)

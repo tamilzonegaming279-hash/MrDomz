@@ -72,7 +72,7 @@ class JarvisLiveCompanionTest {
         assertTrue(info.requestedPermissions.orEmpty().none { it.substringAfterLast('.') in blocked })
         assertTrue(info.services.orEmpty().none { it.name.substringAfterLast('.') in
             setOf("SkydiveAccessibilityService", "SkydiveNotificationService", "OverlayService") })
-        assertEquals("Deepx", context.getString(R.string.app_name))
+        assertEquals("MrDomz", context.getString(R.string.app_name))
     }
 
     @Test
@@ -632,7 +632,7 @@ class JarvisLiveCompanionTest {
         // 3. CompanionPersonaEngine builds Brother / Best Friend prompts with polyglot fluency & zero canned scripts
         val brotherPrompt = ai.skydive.agent.core.CompanionPersonaEngine.buildLiveCompanionPrompt(
             context = context,
-            userName = "Dipesh",
+            userName = "DravenFr (Naveen)",
             bond = ai.skydive.agent.core.RelationshipBond.BROTHER
         )
         assertTrue(brotherPrompt.contains("BROTHER"))
@@ -843,7 +843,7 @@ class JarvisLiveCompanionTest {
         // 2. Both Jarvis live prompt and AntiGem pairing prompt train parallel dual-brain protocol
         val livePrompt = ai.skydive.agent.core.CompanionPersonaEngine.buildLiveCompanionPrompt(
             context = context,
-            userName = "Dipesh",
+            userName = "DravenFr (Naveen)",
             bond = ai.skydive.agent.core.RelationshipBond.AUTO
         )
         assertTrue(livePrompt.contains("DUAL-BRAIN STATUS:"))
@@ -911,7 +911,7 @@ class JarvisLiveCompanionTest {
         // 4. Companion prompt injects DEVICE_ATLAS header
         val livePrompt = ai.skydive.agent.core.CompanionPersonaEngine.buildLiveCompanionPrompt(
             context = context,
-            userName = "Dipesh",
+            userName = "DravenFr (Naveen)",
             bond = ai.skydive.agent.core.RelationshipBond.AUTO
         )
         assertTrue(livePrompt.contains("DEVICE_ATLAS:"))
@@ -967,7 +967,7 @@ class JarvisLiveCompanionTest {
         // 4. Companion prompt enforces ACT FIRST, SPEAK AFTER rule
         val livePrompt = ai.skydive.agent.core.CompanionPersonaEngine.buildLiveCompanionPrompt(
             context = context,
-            userName = "Dipesh",
+            userName = "DravenFr (Naveen)",
             bond = ai.skydive.agent.core.RelationshipBond.AUTO
         )
         assertTrue(livePrompt.contains("ACT FIRST, SPEAK AFTER"))

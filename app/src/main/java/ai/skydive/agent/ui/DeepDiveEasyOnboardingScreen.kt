@@ -158,7 +158,7 @@ fun DeepDiveEasyOnboardingScreen(
                 )
 
                 Text(
-                    text = "Welcome to Deepx",
+                    text = "Welcome to MrDomz",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -189,14 +189,14 @@ fun DeepDiveEasyOnboardingScreen(
                                 AgentPrefs.setUserName(context, it)
                             },
                             label = { Text("What should I call you? (optional)") },
-                            placeholder = { Text("e.g. Dipesh, Priya, Alex") },
+                            placeholder = { Text("e.g. DravenFr (Naveen), Priya, Alex") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
 
                         Text(
-                            text = "How should Deepx talk with you?",
+                            text = "How should MrDomz talk with you?",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -386,7 +386,7 @@ fun DeepDiveEasyOnboardingScreen(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
-                            text = if (!micGranted) "Allow Microphone & Start" else "Start Talking to Deepx",
+                            text = if (!micGranted) "Allow Microphone & Start" else "Start Talking to MrDomz",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimary

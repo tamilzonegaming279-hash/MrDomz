@@ -36,7 +36,7 @@ class GeminiLiveTranscribeClient(
         const val SAMPLE_RATE = 16_000
 
         val DEFAULT_CUSTOM_VOCAB = listOf(
-            "Jarvis", "Deepx", "AntiGem", "Ratan Tata", "Tata Group",
+            "Jarvis", "MrDomz", "AntiGem", "Ratan Tata", "Tata Group",
             "ISRO", "UPI", "WhatsApp", "YouTube", "Instagram", "Spotify",
             "Reddit", "Wikipedia", "Google AI Studio", "Gemini"
         )

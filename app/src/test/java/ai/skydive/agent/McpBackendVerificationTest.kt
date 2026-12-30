@@ -997,8 +997,8 @@ class McpBackendVerificationTest {
         // Strict relevance gate blocks garbage Wikipedia matches ("him" / unknown usernames like "dipeshkyd")
         ai.skydive.agent.brain.RichExplanationHub.clearContext()
         assertFalse(ai.skydive.agent.brain.RichExplanationHub.isDeepKnowledgeQuestion("explain about him"))
-        assertFalse(ai.skydive.agent.brain.RichExplanationHub.isTitleRelevantToTopic("dipeshkyd", "सल्लल्लाहु अलैहि वसल्लम"))
-        assertFalse(ai.skydive.agent.brain.RichExplanationHub.isTitleRelevantToTopic("dipeshkyd", "New York City"))
+        assertFalse(ai.skydive.agent.brain.RichExplanationHub.isTitleRelevantToTopic("DravenFr", "सल्लल्लाहु अलैहि वसल्लम"))
+        assertFalse(ai.skydive.agent.brain.RichExplanationHub.isTitleRelevantToTopic("DravenFr", "New York City"))
         assertTrue(ai.skydive.agent.brain.RichExplanationHub.isTitleRelevantToTopic("Elon Musk", "Elon Musk"))
         assertTrue(ai.skydive.agent.brain.RichExplanationHub.isTitleRelevantToTopic("black holes", "Black hole"))
         val badStats = ai.skydive.agent.brain.RichExplanationHub.extractStructuredStats(
@@ -1142,7 +1142,7 @@ class McpBackendVerificationTest {
         val qwenFast = ai.skydive.agent.brain.LocalModelManager.CATALOG.first()
         assertEquals("qwen3-0.6b-lite", qwenFast.id)
         assertEquals("328 MB", qwenFast.sizeLabel)
-        assertTrue(ai.skydive.agent.brain.LineDslStreamParser().parseFullText("Hey Dipesh, I am ready right now.").single() is ai.skydive.agent.brain.JarvisDslCommand.Say)
+        assertTrue(ai.skydive.agent.brain.LineDslStreamParser().parseFullText("Hey DravenFr (Naveen), I am ready right now.").single() is ai.skydive.agent.brain.JarvisDslCommand.Say)
     }
 
     @Test
@@ -1239,16 +1239,16 @@ class McpBackendVerificationTest {
 
         // Owner profile & custom instructions persist and format cleanly for both compact & full prompts
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        ai.skydive.agent.core.AgentPrefs.setUserName(ctx, "Dipesh")
+        ai.skydive.agent.core.AgentPrefs.setUserName(ctx, "DravenFr (Naveen)")
         ai.skydive.agent.core.AgentPrefs.setOwnerRole(ctx, "YouTube creator & developer")
         ai.skydive.agent.core.AgentPrefs.setCustomInstructions(ctx, "Reply in crisp Hinglish")
         val compact = ai.skydive.agent.core.AgentPrefs.ownerProfileSummary(ctx, compact = true)
-        assertTrue(compact.contains("Owner: Dipesh"))
+        assertTrue(compact.contains("Owner: DravenFr (Naveen)"))
         assertTrue(compact.contains("YouTube creator"))
         assertTrue(compact.contains("crisp Hinglish"))
         val whoAmI = SmartLocalBrain.tryHandle(ctx, PhoneAgentBackend(ctx), "who am i")
         assertNotNull(whoAmI)
-        assertTrue(whoAmI!!.reply.contains("Dipesh") && whoAmI.reply.contains("YouTube creator"))
+        assertTrue(whoAmI!!.reply.contains("DravenFr (Naveen)") && whoAmI.reply.contains("YouTube creator"))
         // Clean up test prefs
         ai.skydive.agent.core.AgentPrefs.setUserName(ctx, "")
         ai.skydive.agent.core.AgentPrefs.setOwnerRole(ctx, "")
@@ -1546,7 +1546,7 @@ class McpBackendVerificationTest {
         assertTrue(spoken.contains("and smooth"))
 
         // Long reply splits first sentence quickly for fast time-to-first-audio
-        val longReply = "Sure, Dipesh! I checked your schedule and found three quick updates for today. " +
+        val longReply = "Sure, DravenFr (Naveen)! I checked your schedule and found three quick updates for today. " +
             "First, your morning standup moved to 10 AM and the team shared notes in chat. " +
             "Second, the new build finished cleanly with zero errors across every module. ".repeat(4)
         val chunks = AndroidTtsProvider.splitIntoSpeakableChunks(longReply)

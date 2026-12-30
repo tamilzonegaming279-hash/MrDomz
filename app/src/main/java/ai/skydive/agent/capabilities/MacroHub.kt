@@ -250,7 +250,7 @@ object MacroHub {
                 completedSteps = 0,
                 totalSteps = 0,
                 durationMs = 0L,
-                detail = "Deepx is paused — switch to Act mode to run macros."
+                detail = "MrDomz is paused — switch to Act mode to run macros."
             )
         }
 

@@ -508,7 +508,7 @@ fun AutomationStudioSheet(
                         }
                     }
                     Text("Watch to the end", style = MaterialTheme.typography.titleSmall)
-                    Text("Enable Screen Control and Reels automation, then switch to Act. Pick an app above and tap Start Reels. Keep a reel open. Deepx advances at the end and waits if progress is hidden. Say “stop scrolling” to end.",
+                    Text("Enable Screen Control and Reels automation, then switch to Act. Pick an app above and tap Start Reels. Keep a reel open. MrDomz advances at the end and waits if progress is hidden. Say “stop scrolling” to end.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(
                         modifier = Modifier.fillMaxWidth(),

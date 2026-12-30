@@ -29,7 +29,7 @@
 ## Verification
 - **Unit Tests (`testSideloadDebugUnitTest`, `testSideloadReleaseUnitTest`, `testPlayStoreDebugUnitTest`):** **58 suites, 325/325 passed** (0 failures, 0 errors, 0 skipped)
 - **Live Android 16 (`Pixel_9_API_36`) Sideload & Screen Control Verification:**
-  - Real sideload install via Android 16 Files/PackageInstaller (`packageSource=3`): Verified `"App was denied access"` → `App Info → ⋮ → Allow restricted settings` → `Deepx Screen Control` enabled & bound (`Bound services: Deepx Screen Control`, `Crashed services: {}`).
+  - Real sideload install via Android 16 Files/PackageInstaller (`packageSource=3`): Verified `"App was denied access"` → `App Info → ⋮ → Allow restricted settings` → `MrDomz Screen Control` enabled & bound (`Bound services: MrDomz Screen Control`, `Crashed services: {}`).
   - Live `DeviceProbe` Module 1 (24 kHz audio playback across app launch): **PASS** (`frames=120000`, `maxObservedAdvanceGapMs=77`)
   - Live `DeviceProbe` Module 2 (window switch safety interlock across YouTube, Clock, Settings): **PASS** (`staleRejected=3`, `freshAccepted=3`)
   - Live `DeviceProbe` Module 3 (UI tree digest + cursor delivery): **PASS** (`digestOk=true`, `cursorDelivery=true`)

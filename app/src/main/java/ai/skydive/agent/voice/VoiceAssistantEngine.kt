@@ -1123,7 +1123,7 @@ class VoiceAssistantEngine(
                     // Balanced pause tolerance: never clips mid-sentence ("Acha, ... Ratan Tata") and never hangs 15s!
                     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
                     val biases = ArrayList<String>().apply {
-                        add("Deepx")
+                        add("MrDomz")
                         add("Jarvis")
                         add("AntiGem")
                         add("Ratan Tata")

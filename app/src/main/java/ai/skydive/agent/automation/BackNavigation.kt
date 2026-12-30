@@ -46,7 +46,7 @@ internal object BackNavigation {
             !c.getSystemService(KeyguardManager::class.java).isDeviceLocked &&
             SkydiveAccessibilityService.foregroundPackage()==pkg && !JarvisPolicy.protected(c,pkg)
         if(pkg.isBlank() || pkg==c.packageName || (expectedPackage!=null && pkg!=expectedPackage) || !safe())
-            return PilotResult(false,"I can’t navigate this screen. Open the app and check that Deepx is active.")
+            return PilotResult(false,"I can’t navigate this screen. Open the app and check that MrDomz is active.")
         val playerRunning=McpState.reelsAutoScrollRunning.value
         val tree=svc.captureUiTree(110,fullLabels=true)
         if(tree.foregroundPackage!=pkg || !safe()) return PilotResult(false,"The app changed. I stopped.")

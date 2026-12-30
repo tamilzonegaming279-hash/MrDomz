@@ -99,10 +99,10 @@ class IntelligenceDirectorTest {
 
     @Test
     fun deepxRebrandRecognizesWakeExitAndResume() {
-        assertTrue(ai.skydive.agent.core.JarvisPolicy.exits("Good night Deepx"))
+        assertTrue(ai.skydive.agent.core.JarvisPolicy.exits("Good night MrDomz"))
         assertTrue(ai.skydive.agent.core.JarvisPolicy.exits("deepx band karo"))
-        assertTrue(SmartLocalBrain.isResumePhrase("Resume Deepx!"))
+        assertTrue(SmartLocalBrain.isResumePhrase("Resume MrDomz!"))
         assertTrue(SmartLocalBrain.isImmediateStopPhrase("stop deepx"))
-        assertNotNull(BriefingRequest.parse("Hey Deepx, who is Alan Turing?"))
+        assertNotNull(BriefingRequest.parse("Hey MrDomz, who is Alan Turing?"))
     }
 }

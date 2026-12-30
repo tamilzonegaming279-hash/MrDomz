@@ -128,7 +128,7 @@ internal object InboxReview {
             clear()
             return visibleChat() ?: "Enable Notification Reading & Replies in Automation Studio."
         }
-        val svc = SkydiveNotificationService.instance ?: return visibleChat() ?: "Enable Notification Access for Deepx first."
+        val svc = SkydiveNotificationService.instance ?: return visibleChat() ?: "Enable Notification Access for MrDomz first."
         val refresh=start && !repeat
         val targets = when {
             !refresh -> state?.refs?.map { it.pkg }?.toSet() ?: return "Ask me to read WhatsApp or Messenger messages first."

@@ -47,7 +47,7 @@ internal class SecurePreferences(
             String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
         } catch (_: Exception) {
             // Never treat unreadable ciphertext as a usable credential or overwrite it on read.
-            if (notices.add("locked")) warn(context, "Saved credentials unavailable. Unlock your phone and reopen Deepx.")
+            if (notices.add("locked")) warn(context, "Saved credentials unavailable. Unlock your phone and reopen MrDomz.")
             ""
         }
     }

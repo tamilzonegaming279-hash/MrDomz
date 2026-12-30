@@ -586,7 +586,7 @@ fun SkydiveTopBar(
 
             Column {
                 Text(
-                    text = "Deepx",
+                    text = "MrDomz",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
@@ -797,7 +797,7 @@ fun WingedVisorCockpitHeroCard(
                     Spacer(modifier = Modifier.width(7.dp))
                     Text(
                         text = when {
-                            !sessionActive -> "Start Deepx Session"
+                            !sessionActive -> "Start MrDomz Session"
                             sessionState == JarvisSessionState.SPEAKING -> "Tap to Barge-In"
                             sessionState == JarvisSessionState.PROCESSING -> "Tap to Interrupt"
                             else -> "Session Live"
@@ -1028,7 +1028,7 @@ fun CreatorChannelsConnectStrip(
                         maxLines = 1
                     )
                     Text(
-                        text = "@Dipeshkyd",
+                        text = "@DravenFr",
                         style = MaterialTheme.typography.labelSmall,
                         color = Color(0xFFDC2626),
                         fontWeight = FontWeight.SemiBold,
@@ -1194,7 +1194,7 @@ fun WingedVisorLiveCallScreen(
         ) {
             Column {
                 Text(
-                    text = "DEEPX LIVE VOICE",
+                    text = "MRDOMZ LIVE VOICE",
                     color = WingedVisorTokens.FrostedSkyCyan,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,

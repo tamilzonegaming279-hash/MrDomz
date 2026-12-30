@@ -200,7 +200,7 @@ fun LiveVoiceCallOverlay(
                                 .background(if (isMuted) Color(0xFFF59E0B) else Color(0xFF34D399))
                         )
                         Text(
-                            text = "Deepx",
+                            text = "MrDomz",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = Color.White

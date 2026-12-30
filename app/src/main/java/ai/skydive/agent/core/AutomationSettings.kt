@@ -58,7 +58,7 @@ enum class AutomationFeature(
         label = "Notification Reading & Replies",
         shortLabel = "Notif Replies",
         subtitle = "Read/summarize unread alerts, clear dismissible alerts & reply inline via RemoteInput",
-        playSafeFallback = "Shows Deepx's own ongoing call/connection status only"
+        playSafeFallback = "Shows MrDomz's own ongoing call/connection status only"
     ),
     FLOATING_OVERLAY_HUD(
         key = "floating_overlay_hud",

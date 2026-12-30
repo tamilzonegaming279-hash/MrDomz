@@ -25,15 +25,15 @@ internal enum class PrefPage(val group:String, val title:String, val hint:String
     MCP("Connections","AntiGem MCP","Let AntiGem help with research, coding and images.",Icons.Rounded.Devices,"pc mac computer listener server port connect pairing laptop"),
     AI("Voice & AI","Online AI","Connect your API key and choose a voice.",Icons.Rounded.AutoAwesome,"api key google studio groq openrouter"),
     OFFLINE("Voice & AI","On-device AI","Download a model for offline conversations.",Icons.Rounded.CloudDownload,"qwen gemma speed cpu gpu ollama"),
-    PHONE("Phone & privacy","Phone controls","Choose what Deepx can tap, read or do in other apps.",Icons.Rounded.TouchApp,"automation studio whatsapp messages notifications reply reels scroll ads routines macros floating visual robot"),
+    PHONE("Phone & privacy","Phone controls","Choose what MrDomz can tap, read or do in other apps.",Icons.Rounded.TouchApp,"automation studio whatsapp messages notifications reply reels scroll ads routines macros floating visual robot"),
     ACCESS("Phone & privacy","Permissions",if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) "Screen Control, Overlay, Microphone & Notifications." else "Microphone & Notifications.",Icons.Rounded.Lock,"microphone accessibility screen control notifications overlay privacy permissions update स्क्रीन अनुमति"),
     TASKS("Personal","History","Review recent requests and phone actions.",Icons.Rounded.History,"logs history pause actions"),
-    VOICE("Voice & AI","Voice","Choose how Deepx sounds and speaks.",Icons.Rounded.Mic,"hindi english deepx jarvis robot friendly"),
-    PROFILE("Personalize","About you","Tell Deepx what to call you and how you prefer answers.",Icons.Rounded.Person,"name instructions profile"),
+    VOICE("Voice & AI","Voice","Choose how MrDomz sounds and speaks.",Icons.Rounded.Mic,"hindi english deepx jarvis robot friendly"),
+    PROFILE("Personalize","About you","Tell MrDomz what to call you and how you prefer answers.",Icons.Rounded.Person,"name instructions profile"),
     MEMORY("Personalize","Memory","Review saved details or turn off memory and chat history.",Icons.Rounded.Psychology,"remember forget delete"),
     LOOK("Personalize","Appearance","Change the theme, colors and font.",Icons.Rounded.Palette,"light dark mode colour"),
     LOCAL("More","Custom voice server","Optional. Use your own speech server instead of a hosted voice.",Icons.Rounded.Dns,"kokoro piper tts chatterbox"),
-    CONTACT("Personal","Contacts","Save important numbers and find creator channels.",Icons.Rounded.Forum,"youtube whatsapp deep x dipeshkyd follow subscribe mom family contact call")
+    CONTACT("Personal","Contacts","Save important numbers and find creator channels.",Icons.Rounded.Forum,"youtube whatsapp deep x DravenFr follow subscribe mom family contact call")
     ;
 
 }
@@ -148,9 +148,9 @@ internal fun SettingsIndex(query:String, change:(String)->Unit, status:String, o
 internal fun JarvisQuickGuide(link:()->Unit,access:()->Unit,memory:()->Unit) {
     val colors=MaterialTheme.colorScheme
     listOf(
-        "Talk while you work" to "Start a call and tap Float. Say “Stop” to interrupt scrolling, or “Good night Deepx” to end the session and disconnect.",
+        "Talk while you work" to "Start a call and tap Float. Say “Stop” to interrupt scrolling, or “Good night MrDomz” to end the session and disconnect.",
         "Read and reply" to "Say “Read messages from Sandeep on WhatsApp”, then “What should I reply?” Check the chat before saying “Send that reply”.",
-        "Watch a reel" to "Open Reels and say “Auto scroll after each reel”. Deepx waits for playback timing. If the app hides it, say “Next reel”.",
+        "Watch a reel" to "Open Reels and say “Auto scroll after each reel”. MrDomz waits for playback timing. If the app hides it, say “Next reel”.",
         "Call someone" to "Add Mom in Contacts. Say “Call Mom” and check the number before you confirm.",
         "Get current answers" to "Ask “What’s trending in Nepal?” with internet access. For coding or images, connect AntiGem."
     ).forEach { (title,body) ->
@@ -181,8 +181,8 @@ internal fun LinkGuide(running:Boolean, live:Boolean, status:String, error:Strin
                 Text(status, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
             }
             Text(when {
-                ready -> "AntiGem recently checked in. Try asking Deepx to research a topic. Keep the listener running for follow-up tasks."
-                !running -> "MCP is the link between Deepx and AntiGem. You can skip this if you only want phone or Gemini features."
+                ready -> "AntiGem recently checked in. Try asking MrDomz to research a topic. Keep the listener running for follow-up tasks."
+                !running -> "MCP is the link between MrDomz and AntiGem. You can skip this if you only want phone or Gemini features."
                 else -> "Your phone is ready. AntiGem needs to start checking for tasks before it can help."
             },style=MaterialTheme.typography.bodyMedium)
             if(!error.isNullOrBlank() && !ready) Text("Connection issue — $error",style=MaterialTheme.typography.bodySmall)

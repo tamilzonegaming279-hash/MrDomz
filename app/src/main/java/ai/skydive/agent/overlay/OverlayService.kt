@@ -910,7 +910,7 @@ class OverlayService : Service() {
                     showFloatingToast("No readable text found on screen")
                 } else {
                     val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    cm?.setPrimaryClip(ClipData.newPlainText("Deepx OCR", res.text))
+                    cm?.setPrimaryClip(ClipData.newPlainText("MrDomz OCR", res.text))
                     McpState.appendLog("Floating OCR copied ${res.text.length} chars")
                     showFloatingToast("Copied ${res.text.length} chars to clipboard!")
                 }
@@ -1070,7 +1070,7 @@ class OverlayService : Service() {
     private fun buildNotification(): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_skydive_notif)
-            .setContentTitle("Deepx Floating HUD")
+            .setContentTitle("MrDomz Floating HUD")
             .setContentText("Quick OCR, Torch, Ad-Skip & 1-tap Stop button ready.")
             .setOngoing(true)
             .setSilent(true)
@@ -1083,7 +1083,7 @@ class OverlayService : Service() {
             val mgr = getSystemService(NotificationManager::class.java)
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Deepx Floating Helper",
+                "MrDomz Floating Helper",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 setSound(null, null)

@@ -692,7 +692,7 @@ class JarvisLiveToolsDispatcher(
                         buildJsonObject {
                             put("ok", false)
                             put("status", if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) "overlay_permission_needed" else "foreground_required")
-                            put("reason", if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) "Allow display over other apps." else "Open Deepx to view the hologram.")
+                            put("reason", if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) "Allow display over other apps." else "Open MrDomz to view the hologram.")
                         }
                     } else {
                         val topic = args.str("topic_query")
@@ -737,7 +737,7 @@ class JarvisLiveToolsDispatcher(
                         buildJsonObject {
                             put("ok", false)
                             put("status", if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) "overlay_permission_needed" else "foreground_required")
-                            put("reason", if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) "Allow display over other apps." else "Open Deepx to view the hologram.")
+                            put("reason", if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) "Allow display over other apps." else "Open MrDomz to view the hologram.")
                         }
                     } else {
                         val useAi = args["use_cloud_ai_3d"]?.jsonPrimitive?.booleanOrNull == true
@@ -1069,7 +1069,7 @@ class JarvisLiveToolsDispatcher(
                     if (agState == ai.skydive.agent.mcp.AntiGemLinkState.DIRECT_HTTP) {
                         val reply = ai.skydive.agent.mcp.AntiGemSuperBridge.askAntiGem(
                             context = context,
-                            systemPrompt = "You are AntiGem, Deepx's high-intelligence collaborator. Reply concisely.",
+                            systemPrompt = "You are AntiGem, MrDomz's high-intelligence collaborator. Reply concisely.",
                             userTask = task,
                             timeoutMs = 14_000L
                         )

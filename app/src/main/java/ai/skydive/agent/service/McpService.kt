@@ -363,7 +363,7 @@ object McpState {
         _speakAmplitude.value = amp.coerceIn(0f, 1f)
     }
 
-    private val _caption = MutableStateFlow("Deepx ready")
+    private val _caption = MutableStateFlow("MrDomz ready")
     val caption: StateFlow<String> = _caption.asStateFlow()
 
     private val _highlight = MutableStateFlow<OverlayHighlight?>(null)
@@ -1260,7 +1260,7 @@ class McpService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_skydive_notif)
-            .setContentTitle("Deepx is ready")
+            .setContentTitle("MrDomz is ready")
             .setContentText(if (live) "Live call in progress" else "Private MCP on 127.0.0.1:$port")
             .setOngoing(true)
             .setSilent(true)
@@ -1276,10 +1276,10 @@ class McpService : Service() {
             val mgr = getSystemService(NotificationManager::class.java)
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Deepx calls and connections",
+                "MrDomz calls and connections",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Keeps your private Deepx connection ready silently."
+                description = "Keeps your private MrDomz connection ready silently."
                 setSound(null, null)
                 enableVibration(false)
                 setShowBadge(false)

@@ -3797,7 +3797,7 @@ class SkydiveAccessibilityService : AccessibilityService() {
                 put("ok", false)
                 put("status", "paused")
                 put("running", false)
-                put("detail", "Deepx is paused — tap Resume to start auto-scrolling.")
+                put("detail", "MrDomz is paused — tap Resume to start auto-scrolling.")
             }
         }
         val cleanDir = direction.trim().lowercase(Locale.US)
