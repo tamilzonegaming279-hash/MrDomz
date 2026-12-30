@@ -14,7 +14,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 71
-        versionName = "4.7.0"
+        versionName = "2.0.0-Siri"
         base.archivesName.set("mrdomz")
 
         // Universal 64-bit + 32-bit Android support (arm64-v8a, armeabi-v7a, x86_64, x86)
