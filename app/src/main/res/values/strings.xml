@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Deepx</string>
-    <string name="accessibility_service_label">Deepx Screen Control</string>
-    <string name="accessibility_service_description">Lets Deepx tap, scroll, type, skip ads, extract text, and control app windows on your phone when you ask. You can stop or pause anytime in one tap.</string>
-    <string name="notification_listener_label">Deepx Notification Reader</string>
+    <string name="app_name">MrDomz</string>
+    <string name="accessibility_service_label">MrDomz Screen Control</string>
+    <string name="accessibility_service_description">Lets MrDomz by DravenFr tap, scroll, type, skip ads, extract text, and control app windows on your phone when you ask. You can stop or pause anytime in one tap.</string>
+    <string name="notification_listener_label">MrDomz Notification Reader</string>
 </resources>
