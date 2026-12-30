@@ -212,6 +212,17 @@ class NaturalVoicePipeline(
         onStart: () -> Unit = {},
         onDone: () -> Unit = {}
     ) {
+        if (allowCloudNeural && ai.skydive.agent.core.MrDomzLiveSpeaker.canUseGeminiHd(context)) {
+            ai.skydive.agent.core.MrDomzLiveSpeaker.stopAll()
+            ai.skydive.agent.core.MrDomzLiveSpeaker.speakNaturalGeminiHd(
+                context = context,
+                text = text,
+                onStart = onStart,
+                onDone = onDone
+            )
+            return
+        }
+
         val clean = AndroidTtsProvider.stripMarkdownForSpeech(text)
         if (clean.isEmpty()) {
             onDone()

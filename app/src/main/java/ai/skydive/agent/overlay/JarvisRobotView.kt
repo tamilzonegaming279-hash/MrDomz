@@ -250,6 +250,17 @@ class JarvisRobotView(context: Context) : View(context) {
     }
 
     init {
+        // MrDomz v3.3: Live 3D flip between Domz and built-in Nova (Siri)
+        var mrdomzBaseCompanion = "pulse"
+        var mrdomzLastAppliedPersona: ai.skydive.agent.core.ActivePersona? = null
+        ai.skydive.agent.core.MrDomzLiveSpeaker.registerPersonaListener { persona ->
+            if (mrdomzLastAppliedPersona != persona) {
+                mrdomzLastAppliedPersona = persona
+                val targetId = if (persona == ai.skydive.agent.core.ActivePersona.SIRI) "nova" else mrdomzBaseCompanion
+                post { runCatching { setCharacter(targetId) } }
+            }
+        }
+
         setBackgroundColor(Color.TRANSPARENT)
         setWillNotDraw(false)
     }
