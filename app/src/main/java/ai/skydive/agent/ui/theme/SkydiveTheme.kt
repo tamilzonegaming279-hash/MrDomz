@@ -415,7 +415,7 @@ fun SkydiveTheme(
     val typography = remember(fontSpec) { buildSkydiveTypography(fontSpec) }
 
     MaterialTheme(
-        colorScheme = if (darkTheme) palette.dark else palette.light,
+        colorScheme = ai.skydive.agent.ui.MrDomzThemeAdapter.adaptColorScheme(if (darkTheme) palette.dark else palette.light),
         typography = typography,
         content = content
     )

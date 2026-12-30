@@ -281,6 +281,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIncomingShareIntent(intent)
 
         setContent {
+        ai.skydive.agent.ui.MrDomzLiveStageHost {
             var themePref by rememberSaveable { mutableStateOf(AgentPrefs.getThemePreference(applicationContext)) }
             var paletteId by rememberSaveable { mutableStateOf(AgentPrefs.getColorPalette(applicationContext)) }
             var fontPresetId by rememberSaveable { mutableStateOf(AgentPrefs.getFontPreset(applicationContext)) }
@@ -1237,7 +1238,9 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        
         }
+    }
     }
 
     override fun onNewIntent(intent: Intent) {

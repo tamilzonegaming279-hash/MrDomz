@@ -20,6 +20,7 @@ internal object JarvisIdentity {
 
     fun setMode(c: Context, mode: String) {
         prefs(c).edit().putString("mrdomz_mode", mode).apply()
+        MrDomzLiveSpeaker.syncFromMode(mode)
     }
 
     fun bondXp(c: Context): Int = prefs(c).getInt("bond_xp", 1)
@@ -183,6 +184,7 @@ internal enum class SpeechExpression(val pace: Float, val pitch: Float) {
         @Volatile var current = NEUTRAL
             private set
         fun update(text: String): SpeechExpression {
+            MrDomzLiveSpeaker.onSpeechTextDetected(text)
             val start = text.trimStart()
             current = when {
                 gentle.containsMatchIn(start) -> CALM
