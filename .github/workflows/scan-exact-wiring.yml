@@ -1,0 +1,30 @@
+name: Scan Exact Nova Avatar & Live Voice Engine
+
+on:
+  push:
+    paths:
+      - '.github/workflows/scan-exact-wiring.yml'
+  workflow_dispatch:
+
+jobs:
+  scan-exact:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Dump Exact Nova & Voice Engine Lines
+        run: |
+          echo "=== EXACT SCAN START ==="
+          echo "--- 1. WHERE jarvis_nova_body IS USED ---"
+          grep -rn -C 6 "jarvis_nova" app/src/main/java/ai/skydive/agent/ 2>/dev/null | head -n 90 || true
+
+          echo ""
+          echo "--- 2. ALL FILES IN voice/ FOLDER ---"
+          ls -1 app/src/main/java/ai/skydive/agent/voice/ 2>/dev/null || true
+
+          echo ""
+          echo "--- 3. GEMINI LIVE / VOICE NAME / TTS CALLS ---"
+          grep -rn -C 3 -E "prebuiltVoiceConfig|voiceName|Puck|Aoede|Kore|Fenrir|Charon|Zephyr|speakSmart|tts\.speak|AudioTrack" app/src/main/java/ai/skydive/agent/ 2>/dev/null | grep -v "MrDomzLiveSpeaker.kt" | head -n 110 || true
+          echo "=== EXACT SCAN END ==="
