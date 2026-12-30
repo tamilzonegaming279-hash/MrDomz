@@ -1,0 +1,28 @@
+name: Scan MrDomz UI Files
+
+on:
+  push:
+    paths:
+      - '.github/workflows/scan-ui.yml'
+  workflow_dispatch:
+
+jobs:
+  scan-ui:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: List UI and Theme files
+        run: |
+          echo "=== ALL KOTLIN FILES (LINE COUNT) ==="
+          find app/src/main -type f -name "*.kt" -exec wc -l {} + | sort -n
+
+          echo ""
+          echo "=== FILES WITH COMPOSE UI / THEME / COLORS ==="
+          grep -rnlE "MaterialTheme|darkColorScheme|lightColorScheme|Color\(0x|setContent" app/src/main || echo "None found"
+
+          echo ""
+          echo "=== THEME / COLOR DEFINITIONS ==="
+          grep -rnE "Color\(0x|darkColorScheme|lightColorScheme|val .*Color" app/src/main | head -n 80 || true
