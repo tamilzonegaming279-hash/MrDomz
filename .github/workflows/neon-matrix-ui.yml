@@ -1,0 +1,174 @@
+name: Upgrade MrDomz to Matrix Neon UI
+
+on:
+  push:
+    paths:
+      - '.github/workflows/neon-matrix-ui.yml'
+  workflow_dispatch:
+
+jobs:
+  matrix-neon-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Apply Matrix Acid Green + Pitch Black Cyber UI
+        run: |
+          python3 - << 'EOF'
+          import os
+          import re
+
+          TARGET_FILES = [
+              "app/src/main/java/ai/skydive/agent/ui/theme/SkydiveTheme.kt",
+              "app/src/main/java/ai/skydive/agent/ui/SkydiveWingedVisorUi.kt",
+              "app/src/main/java/ai/skydive/agent/ui/SkydiveScreens.kt",
+              "app/src/main/java/ai/skydive/agent/ui/DeepDiveThinkingIndicator.kt",
+              "app/src/main/java/ai/skydive/agent/ui/LiquidStudioComponents.kt",
+              "app/src/main/java/ai/skydive/agent/ui/LiveVoiceCallOverlay.kt",
+              "app/src/main/java/ai/skydive/agent/ui/NeuralThinkingHub.kt",
+              "app/src/main/java/ai/skydive/agent/ui/DeepDiveEasyOnboardingScreen.kt",
+              "app/src/main/java/ai/skydive/agent/ui/AutomationStudioSheet.kt",
+              "app/src/main/java/ai/skydive/agent/ui/SettingsDirectory.kt",
+              "app/src/main/java/ai/skydive/agent/ui/TaskProgress.kt",
+              "app/src/main/java/ai/skydive/agent/ui/CreatorChannelRow.kt",
+              "app/src/main/java/ai/skydive/agent/MainActivity.kt",
+              "app/src/main/java/ai/skydive/agent/overlay/SkydiveCursorView.kt",
+              "app/src/main/java/ai/skydive/agent/overlay/ScreenMarker.kt",
+              "app/src/main/java/ai/skydive/agent/overlay/OverlayService.kt",
+              "app/src/main/java/ai/skydive/agent/overlay/JarvisRobotView.kt",
+              "app/src/main/java/ai/skydive/agent/overlay/HoloGlassOverlayView.kt",
+          ]
+
+          COLOR_MAP = {
+              # True AMOLED Pitch Black & Deep Matrix Surfaces
+              "0xFF070B14": "0xFF020403",
+              "0xFF070A12": "0xFF020403",
+              "0xFF0A1224": "0xFF030704",
+              "0xFF0B1324": "0xFF030905",
+              "0xFF0B152E": "0xFF040D07",
+              "0xFF0D1526": "0xFF061109",
+              "0xFF0F1D3D": "0xFF081A0E",
+              "0xFF13203B": "0xFF0B2413",
+              "0xFF142B63": "0xFF0D331B",
+              "0xFF1E2F52": "0xFF15803D",
+
+              # Blazing Matrix Acid Green Accents & Glows
+              "0xFF2563EB": "0xFF00C853",
+              "0xFF0071E3": "0xFF00C853",
+              "0xFF3B82F6": "0xFF00FF66",
+              "0xFF38BDF8": "0xFF39FF14",
+              "0xFF60A5FA": "0xFF00FF9D",
+              "0xFF00B8E6": "0xFF00FF9D",
+              "0xFF0284C7": "0xFF16A34A",
+              "0xFF8B5CF6": "0xFF39FF14",
+              "0xFF7C3AED": "0xFF00E676",
+              "0xFF818CF8": "0xFF80FF00",
+              "0xFF10B981": "0xFF00FF66",
+              "0xFF34D399": "0xFF39FF14",
+              "0xFF259969": "0xFF00FF66",
+              "0xFF0F766E": "0xFF00E676",
+
+              # Neon Mint Rims & Terminal Ink
+              "0xFFBAE6FD": "0xFF86EFAC",
+              "0xFFE0F2FE": "0xFFD1FAE5",
+              "0xFFDCEBFF": "0xFFD1FAE5",
+              "0xFFDBEAFE": "0xFFDCFCE7",
+              "0xFFF8FAFC": "0xFFEBFFF2",
+              "0xFF94A3B8": "0xFF7CA88E",
+
+              # Screen Marker Overlay Tint
+              "0x1A00111D": "0x1A00240C",
+
+              # Cursor & Overlay Hex Strings
+              "#38BDF8": "#39FF14",
+              "#A78BFA": "#80FF00",
+              "#2563EB": "#00C853",
+              "#3B82F6": "#00FF66",
+              "#8B5CF6": "#39FF14",
+          }
+
+          COMPILED_COLORS = [
+              (re.compile(re.escape(old), re.IGNORECASE), new)
+              for old, new in COLOR_MAP.items()
+          ]
+
+          updated_files = []
+
+          for path in TARGET_FILES:
+              if not os.path.exists(path):
+                  continue
+              with open(path, "r", encoding="utf-8") as f:
+                  original = f.read()
+
+              text = original
+
+              # 1. Swap palette & glow colors to Matrix Acid Green + Pitch Black
+              for pattern, replacement in COMPILED_COLORS:
+                  text = pattern.sub(replacement, text)
+
+              # 2. Upgrade Glass HUD & Rim RGBs to Pitch Black + Acid Green
+              if path.endswith("SkydiveTheme.kt") or path.endswith("SkydiveWingedVisorUi.kt"):
+                  text = re.sub(r'glassTopRgb\s*=\s*Triple\([^)]*\)', 'glassTopRgb = Triple(4, 18, 9)', text)
+                  text = re.sub(r'glassMidRgb\s*=\s*Triple\([^)]*\)', 'glassMidRgb = Triple(2, 10, 5)', text)
+                  text = re.sub(r'glassBotRgb\s*=\s*Triple\([^)]*\)', 'glassBotRgb = Triple(3, 14, 7)', text)
+                  text = re.sub(r'glassRimAccentRgb\s*=\s*Triple\([^)]*\)', 'glassRimAccentRgb = Triple(57, 255, 20)', text)
+
+              # 3. Default to Matrix HUD monospace labels & Always-On Dark Cyber Theme
+              if path.endswith("SkydiveTheme.kt"):
+                  text = text.replace('label = "Clean"', 'label = "Matrix HUD"', 1)
+                  text = text.replace('labelFamily = ManropeLabelFamily', 'labelFamily = SpaceMonoLabelFamily', 1)
+                  text = text.replace('darkTheme: Boolean = isSystemInDarkTheme()', 'darkTheme: Boolean = true')
+
+              # 4. Crisp Glowing Neon Borders & Snappier Cyber Spring Animations
+              if "/ui/" in path:
+                  text = text.replace('BorderStroke(1.dp,', 'BorderStroke(1.5.dp,')
+                  text = text.replace('Spring.DampingRatioNoBouncy', 'Spring.DampingRatioMediumBouncy')
+
+              if text != original:
+                  with open(path, "w", encoding="utf-8") as f:
+                      f.write(text)
+                  updated_files.append(path)
+
+          print(f"=== MATRIX NEON UPGRADE APPLIED TO {len(updated_files)} FILES ===")
+          for p in updated_files:
+              print("  +", p)
+          EOF
+
+      - name: Save Matrix Neon UI to repo
+        run: |
+          git config user.name "DravenFr-Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Upgrade MrDomz UI to Matrix Acid Green + Pitch Black Cyber theme"
+            git push || echo "::warning::Could not push back to repo, continuing with APK build."
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build Matrix Neon MrDomz APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleSideloadDebug
+
+      - name: Upload Matrix Neon MrDomz APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MrDomz-Matrix-Neon-APK
+          path: app/build/outputs/apk/sideload/debug/*.apk
+          if-no-files-found: error
