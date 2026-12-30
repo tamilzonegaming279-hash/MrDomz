@@ -10,12 +10,12 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "ai.skydive.agent"
+        applicationId = "com.dravenfr.mrdomz"
         minSdk = 26
         targetSdk = 36
         versionCode = 71
         versionName = "4.7.0"
-        base.archivesName.set("deepx")
+        base.archivesName.set("mrdomz")
 
         // Universal 64-bit + 32-bit Android support (arm64-v8a, armeabi-v7a, x86_64, x86)
         ndk {
