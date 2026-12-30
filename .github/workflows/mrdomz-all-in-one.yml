@@ -1,0 +1,215 @@
+name: MrDomz All-In-One Master Upgrade
+
+on:
+  push:
+    paths:
+      - '.github/workflows/mrdomz-all-in-one.yml'
+  workflow_dispatch:
+
+jobs:
+  master-upgrade-and-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run All-In-One MrDomz Upgrade
+        run: |
+          python3 - << 'EOF'
+          import os
+          import re
+
+          # ---------------------------------------------------------
+          # 1. AUTO-REBRAND (Safe visible text only)
+          # ---------------------------------------------------------
+          SKIP_DIRS = {'.git', '.github', 'build', '.gradle', 'gradle'}
+          SKIP_FILES = {
+              'build.gradle.kts', 'build.gradle',
+              'settings.gradle.kts', 'settings.gradle',
+              'AndroidManifest.xml', 'LICENSE', 'LICENSE.md', 'LICENSE.txt', 'NOTICE',
+          }
+          URL_SPLIT_RE = re.compile(r'(https?://[^\s"\'<>)]+)')
+          DEEPX_TITLE_RE = re.compile(r'(?<![A-Za-z0-9_/\-$])Deepx(?![A-Za-z0-9_/\-]|\.[A-Za-z0-9_])')
+          DEEPX_UPPER_RE = re.compile(r'(?<![A-Za-z0-9_/\-$])DEEPX(?![A-Za-z0-9_/\-]|\.[A-Za-z0-9_])')
+          DIPESH_HANDLE_RE = re.compile(r'(?<![A-Za-z0-9_/\-$])(?:dipeshkrydv|dipeshkyd|deepeshkyd)(?![A-Za-z0-9_/\-])', re.IGNORECASE)
+          DIPESH_NAME_RE = re.compile(r'(?<![A-Za-z0-9_/\-$])(?:dipesh|deepesh)(?![A-Za-z0-9_/\-])', re.IGNORECASE)
+
+          def rebrand_chunk(text):
+              parts = URL_SPLIT_RE.split(text)
+              out = []
+              for i, part in enumerate(parts):
+                  if i % 2 == 1:
+                      out.append(part)
+                      continue
+                  part = DIPESH_HANDLE_RE.sub('DravenFr', part)
+                  part = DIPESH_NAME_RE.sub('DravenFr (Naveen)', part)
+                  part = DEEPX_UPPER_RE.sub('MRDOMZ', part)
+                  part = DEEPX_TITLE_RE.sub('MrDomz', part)
+                  out.append(part)
+              return ''.join(out)
+
+          KT_TOKEN_RE = re.compile(r'(?P<comment>//[^\n]*|/\*[\s\S]*?\*/)|(?P<str>"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*")')
+          XML_TEXT_RE = re.compile(r'(?<=>)([^<]+)(?=<)')
+          XML_ATTR_RE = re.compile(r'(android:(?:text|contentDescription|hint|label|title)=")([^"]*)(")')
+
+          rebrand_count = 0
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+              for fname in files:
+                  if fname in SKIP_FILES:
+                      continue
+                  path = os.path.join(root, fname)
+                  ext = os.path.splitext(fname)[1].lower()
+                  if ext not in {'.kt', '.java', '.xml', '.md', '.txt'}:
+                      continue
+                  try:
+                      with open(path, 'r', encoding='utf-8') as f:
+                          original = f.read()
+                  except UnicodeDecodeError:
+                      continue
+
+                  if ext in {'.md', '.txt'}:
+                      updated = rebrand_chunk(original)
+                  elif ext == '.xml':
+                      updated = XML_TEXT_RE.sub(lambda m: rebrand_chunk(m.group(1)), original)
+                      updated = XML_ATTR_RE.sub(lambda m: m.group(1) + rebrand_chunk(m.group(2)) + m.group(3), updated)
+                  else:
+                      updated = KT_TOKEN_RE.sub(
+                          lambda m: m.group('comment') if m.group('comment') is not None else rebrand_chunk(m.group('str')),
+                          original
+                      )
+
+                  if updated != original:
+                      with open(path, 'w', encoding='utf-8') as f:
+                          f.write(updated)
+                      rebrand_count += 1
+
+          print(f"[1/3] Rebranded {rebrand_count} files to MrDomz / DravenFr (Naveen)")
+
+          # ---------------------------------------------------------
+          # 2. MATRIX ACID GREEN + PITCH BLACK CYBER UI
+          # ---------------------------------------------------------
+          TARGET_FILES = [
+              "app/src/main/java/ai/skydive/agent/ui/theme/SkydiveTheme.kt",
+              "app/src/main/java/ai/skydive/agent/ui/SkydiveWingedVisorUi.kt",
+              "app/src/main/java/ai/skydive/agent/ui/SkydiveScreens.kt",
+              "app/src/main/java/ai/skydive/agent/ui/DeepDiveThinkingIndicator.kt",
+              "app/src/main/java/ai/skydive/agent/ui/LiquidStudioComponents.kt",
+              "app/src/main/java/ai/skydive/agent/ui/LiveVoiceCallOverlay.kt",
+              "app/src/main/java/ai/skydive/agent/ui/NeuralThinkingHub.kt",
+              "app/src/main/java/ai/skydive/agent/ui/DeepDiveEasyOnboardingScreen.kt",
+              "app/src/main/java/ai/skydive/agent/ui/AutomationStudioSheet.kt",
+              "app/src/main/java/ai/skydive/agent/ui/SettingsDirectory.kt",
+              "app/src/main/java/ai/skydive/agent/ui/TaskProgress.kt",
+              "app/src/main/java/ai/skydive/agent/ui/CreatorChannelRow.kt",
+              "app/src/main/java/ai/skydive/agent/MainActivity.kt",
+              "app/src/main/java/ai/skydive/agent/overlay/SkydiveCursorView.kt",
+              "app/src/main/java/ai/skydive/agent/overlay/ScreenMarker.kt",
+              "app/src/main/java/ai/skydive/agent/overlay/OverlayService.kt",
+              "app/src/main/java/ai/skydive/agent/overlay/JarvisRobotView.kt",
+              "app/src/main/java/ai/skydive/agent/overlay/HoloGlassOverlayView.kt",
+          ]
+
+          COLOR_MAP = {
+              "0xFF070B14": "0xFF020403", "0xFF070A12": "0xFF020403",
+              "0xFF0A1224": "0xFF030704", "0xFF0B1324": "0xFF030905",
+              "0xFF0B152E": "0xFF040D07", "0xFF0D1526": "0xFF061109",
+              "0xFF0F1D3D": "0xFF081A0E", "0xFF13203B": "0xFF0B2413",
+              "0xFF142B63": "0xFF0D331B", "0xFF1E2F52": "0xFF15803D",
+              "0xFF2563EB": "0xFF00C853", "0xFF0071E3": "0xFF00C853",
+              "0xFF3B82F6": "0xFF00FF66", "0xFF38BDF8": "0xFF39FF14",
+              "0xFF60A5FA": "0xFF00FF9D", "0xFF00B8E6": "0xFF00FF9D",
+              "0xFF0284C7": "0xFF16A34A", "0xFF8B5CF6": "0xFF39FF14",
+              "0xFF7C3AED": "0xFF00E676", "0xFF818CF8": "0xFF80FF00",
+              "0xFF10B981": "0xFF00FF66", "0xFF34D399": "0xFF39FF14",
+              "0xFF259969": "0xFF00FF66", "0xFF0F766E": "0xFF00E676",
+              "0xFFBAE6FD": "0xFF86EFAC", "0xFFE0F2FE": "0xFFD1FAE5",
+              "0xFFDCEBFF": "0xFFD1FAE5", "0xFFDBEAFE": "0xFFDCFCE7",
+              "0xFFF8FAFC": "0xFFEBFFF2", "0xFF94A3B8": "0xFF7CA88E",
+              "0x1A00111D": "0x1A00240C",
+              "#38BDF8": "#39FF14", "#A78BFA": "#80FF00",
+              "#2563EB": "#00C853", "#3B82F6": "#00FF66", "#8B5CF6": "#39FF14",
+          }
+          COMPILED_COLORS = [(re.compile(re.escape(k), re.IGNORECASE), v) for k, v in COLOR_MAP.items()]
+
+          ui_count = 0
+          for path in TARGET_FILES:
+              if not os.path.exists(path):
+                  continue
+              with open(path, "r", encoding="utf-8") as f:
+                  original = f.read()
+              text = original
+              for pat, rep in COMPILED_COLORS:
+                  text = pat.sub(rep, text)
+              if path.endswith("SkydiveTheme.kt") or path.endswith("SkydiveWingedVisorUi.kt"):
+                  text = re.sub(r'glassTopRgb\s*=\s*Triple\([^)]*\)', 'glassTopRgb = Triple(4, 18, 9)', text)
+                  text = re.sub(r'glassMidRgb\s*=\s*Triple\([^)]*\)', 'glassMidRgb = Triple(2, 10, 5)', text)
+                  text = re.sub(r'glassBotRgb\s*=\s*Triple\([^)]*\)', 'glassBotRgb = Triple(3, 14, 7)', text)
+                  text = re.sub(r'glassRimAccentRgb\s*=\s*Triple\([^)]*\)', 'glassRimAccentRgb = Triple(57, 255, 20)', text)
+              if path.endswith("SkydiveTheme.kt"):
+                  text = text.replace('label = "Clean"', 'label = "Matrix HUD"', 1)
+                  text = text.replace('labelFamily = ManropeLabelFamily', 'labelFamily = SpaceMonoLabelFamily', 1)
+                  text = text.replace('darkTheme: Boolean = isSystemInDarkTheme()', 'darkTheme: Boolean = true')
+              if "/ui/" in path:
+                  text = text.replace('BorderStroke(1.dp,', 'BorderStroke(1.5.dp,')
+                  text = text.replace('Spring.DampingRatioNoBouncy', 'Spring.DampingRatioMediumBouncy')
+              if text != original:
+                  with open(path, "w", encoding="utf-8") as f:
+                      f.write(text)
+                  ui_count += 1
+
+          print(f"[2/3] Applied Matrix Neon UI to {ui_count} files")
+
+          # ---------------------------------------------------------
+          # 3. SET FRESH MRDOMZ VERSION (1.0.0)
+          # ---------------------------------------------------------
+          gradle_path = "app/build.gradle.kts"
+          if os.path.exists(gradle_path):
+              with open(gradle_path, "r", encoding="utf-8") as f:
+                  g = f.read()
+              new_g = re.sub(r'versionName\s*=\s*"[^"]*"', 'versionName = "1.0.0"', g, count=1)
+              if new_g != g:
+                  with open(gradle_path, "w", encoding="utf-8") as f:
+                      f.write(new_g)
+                  print("[3/3] Updated versionName to 1.0.0")
+              else:
+                  print("[3/3] versionName already set / unchanged")
+          EOF
+
+      - name: Save all upgrades to repo
+        run: |
+          git config user.name "DravenFr-Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "MrDomz v1.0.0: All-in-one rebrand + Matrix Neon UI upgrade"
+            git push || echo "::warning::Could not push back to repo, continuing with APK build."
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build Master MrDomz APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleSideloadDebug
+
+      - name: Upload Master MrDomz APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MrDomz-Master-APK
+          path: app/build/outputs/apk/sideload/debug/*.apk
+          if-no-files-found: error
