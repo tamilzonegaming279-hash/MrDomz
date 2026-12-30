@@ -1,0 +1,34 @@
+name: Scan JarvisRobotView & NaturalVoicePipeline Exact Lines
+
+on:
+  push:
+    paths:
+      - '.github/workflows/scan-2-files.yml'
+  workflow_dispatch:
+
+jobs:
+  scan-two:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Extract Avatar & Gemini TTS Exact Code
+        run: |
+          echo "=== SURGICAL SCAN START ==="
+          echo "--- 1. FIND JarvisRobotView & AVATAR FILES ---"
+          find app/src/main/java/ai/skydive/agent -type f | grep -iE "RobotView|Avatar|Nova|Mascot|Sprite" || true
+
+          echo ""
+          echo "--- 2. AVATAR / NOVA / ASSETS LOADING IN JarvisRobotView ---"
+          ROBOT_FILE=$(find app/src/main/java/ai/skydive/agent -name "*RobotView*.kt" | head -n 1)
+          echo "FILE: $ROBOT_FILE"
+          if [ -n "$ROBOT_FILE" ]; then
+            grep -rn -C 4 -iE "nova|lumi|pulse|bot|assets|webp|drawable|body|skin|avatar|style" "$ROBOT_FILE" | head -n 80 || true
+          fi
+
+          echo ""
+          echo "--- 3. GEMINI TTS & SPEAK IN NaturalVoicePipeline.kt ---"
+          grep -rn -C 5 -iE "gemini|voiceName|prebuiltVoice|fun speak|speak\(|Aoede|Fenrir|Puck|Kore|route ==" app/src/main/java/ai/skydive/agent/voice/NaturalVoicePipeline.kt 2>/dev/null | head -n 100 || true
+          echo "=== SURGICAL SCAN END ==="
