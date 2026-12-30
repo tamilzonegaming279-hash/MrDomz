@@ -52,7 +52,7 @@ import kotlin.math.sin
 
 val StudioPrismColors = listOf(
     Color(0xFF00E5FF),
-    Color(0xFF3B82F6),
+    Color(0xFF00FF66),
     Color(0xFF9333EA),
     Color(0xFFFFAB00),
     Color(0xFF00E5FF)
@@ -67,7 +67,7 @@ fun LiquidAuroraStudioBackdrop(
     val baseBg = if (darkMode) Color(0xFF080F19) else Color(0xFFF5F5F7)
     val orbA = if (darkMode) Color(0xFF266693).copy(alpha = 0.22f) else Color(0xFFDCE8FA).copy(alpha = 0.90f)
     val orbB = if (darkMode) Color(0xFF167079).copy(alpha = 0.16f) else Color(0xFFE1F2F2).copy(alpha = 0.85f)
-    val orbC = if (darkMode) Color(0xFF06B6D4).copy(alpha = 0.12f) else Color(0xFFE0F2FE).copy(alpha = 0.55f)
+    val orbC = if (darkMode) Color(0xFF06B6D4).copy(alpha = 0.12f) else Color(0xFFD1FAE5).copy(alpha = 0.55f)
     val gridLine = if (darkMode) Color.White.copy(alpha = 0.012f) else Color(0xFF0F172A).copy(alpha = 0.010f)
     val centerLift = if (darkMode) Color(0xFF111827).copy(alpha = 0.35f) else Color.White.copy(alpha = 0.65f)
 
@@ -126,9 +126,9 @@ fun LiquidGlassSurface(
 ) {
     val rimBrush = Brush.linearGradient(
         colors = if (darkMode) {
-            listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.06f), Color(0xFF38BDF8).copy(alpha = 0.14f))
+            listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.06f), Color(0xFF39FF14).copy(alpha = 0.14f))
         } else {
-            listOf(Color.White.copy(alpha = 0.98f), Color(0xFF0F172A).copy(alpha = 0.07f), Color(0xFF0071E3).copy(alpha = 0.10f))
+            listOf(Color.White.copy(alpha = 0.98f), Color(0xFF0F172A).copy(alpha = 0.07f), Color(0xFF00C853).copy(alpha = 0.10f))
         },
         start = Offset.Zero,
         end = Offset(420f, 320f)

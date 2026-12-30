@@ -209,7 +209,7 @@ internal object ScreenMarker {
         }
 
         override fun onDraw(canvas: Canvas) {
-            canvas.drawColor(0x1A00111D)
+            canvas.drawColor(0x1A00240C)
             pen.style = Paint.Style.FILL
             pen.color = 0xEE101D2A.toInt()
             canvas.drawRoundRect(12*d,40*d,width-12*d,cancelBottom,18*d,18*d,pen)

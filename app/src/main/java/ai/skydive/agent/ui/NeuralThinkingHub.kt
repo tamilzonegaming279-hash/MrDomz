@@ -180,8 +180,8 @@ private fun NeuralHubDiagram(
     val composePath = remember { Path() }
     val pathMeasure = remember { PathMeasure() }
     val posArr = remember { FloatArray(2) }
-    val ringTint = if (dark) Color(0xFF8B5CF6) else Color(0xFF64748B)
-    val accentCyan = Color(0xFF38BDF8)
+    val ringTint = if (dark) Color(0xFF39FF14) else Color(0xFF64748B)
+    val accentCyan = Color(0xFF39FF14)
     val accentViolet = Color(0xFFA78BFA)
     val wireColor = if (dark) Color.White.copy(alpha = 0.24f) else Color(0xFF334155).copy(alpha = 0.36f)
     val tileFill = if (dark) Color.White.copy(alpha = 0.14f) else Color(0xFF0F172A).copy(alpha = 0.08f)
@@ -348,7 +348,7 @@ private fun NeuralHubDiagram(
                                 listOf(
                                     Color(0xFFFDA4AF).copy(alpha = 0.92f),
                                     Color(0xFFEC4899).copy(alpha = 0.72f),
-                                    Color(0xFF8B5CF6).copy(alpha = 0.25f)
+                                    Color(0xFF39FF14).copy(alpha = 0.25f)
                                 )
                             ),
                             shape = RoundedCornerShape(999.dp)

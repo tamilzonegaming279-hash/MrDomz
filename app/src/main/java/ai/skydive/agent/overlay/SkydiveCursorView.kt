@@ -101,7 +101,7 @@ internal class SkydiveCursorView(context: Context) : FrameLayout(context) {
 
         override fun onDraw(canvas: Canvas) {
             val r = 22f * d
-            val primary = if (rippleLongPress) Color.parseColor("#A78BFA") else Color.parseColor("#38BDF8")
+            val primary = if (rippleLongPress) Color.parseColor("#80FF00") else Color.parseColor("#39FF14")
             pen.color = Color.parseColor("#99050B14")
             pen.strokeWidth = 4.4f * d
             canvas.drawCircle(width / 2f, height / 2f, r, pen)
@@ -131,7 +131,7 @@ internal class SkydiveCursorView(context: Context) : FrameLayout(context) {
         }
         private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.parseColor("#38BDF8")
+            color = Color.parseColor("#39FF14")
         }
 
         override fun onDraw(canvas: Canvas) {

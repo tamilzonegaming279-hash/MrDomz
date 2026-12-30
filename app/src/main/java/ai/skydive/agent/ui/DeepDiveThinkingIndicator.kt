@@ -81,11 +81,11 @@ fun DeepDiveThinkingIndicator(
         label = "dd_text_shimmer"
     )
 
-    val accentDot = if (dark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val accentDot = if (dark) Color(0xFF39FF14) else Color(0xFF16A34A)
     val pillBg = if (dark) Color.White.copy(alpha = 0.055f) else Color(0xFF0F172A).copy(alpha = 0.045f)
     val pillBorder = if (dark) Color.White.copy(alpha = 0.10f) else Color(0xFF0F172A).copy(alpha = 0.09f)
-    val shimmerBase = if (dark) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val shimmerPeak = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val shimmerBase = if (dark) Color(0xFF7CA88E) else Color(0xFF64748B)
+    val shimmerPeak = if (dark) Color(0xFFEBFFF2) else Color(0xFF0F172A)
 
     val shimmerBrush = Brush.linearGradient(
         colors = listOf(shimmerBase, shimmerPeak, shimmerBase),
@@ -97,7 +97,7 @@ fun DeepDiveThinkingIndicator(
         modifier = modifier.padding(vertical = 4.dp),
         shape = RoundedCornerShape(999.dp),
         color = pillBg,
-        border = BorderStroke(1.dp, pillBorder)
+        border = BorderStroke(1.5.dp, pillBorder)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -146,7 +146,7 @@ fun CollapsibleThoughtSummary(
         Surface(
             shape = RoundedCornerShape(999.dp),
             color = pillBg,
-            border = BorderStroke(1.dp, pillBorder),
+            border = BorderStroke(1.5.dp, pillBorder),
             modifier = Modifier.clickable { expanded = !expanded }
         ) {
             Text(
@@ -164,7 +164,7 @@ fun CollapsibleThoughtSummary(
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = pillBg,
-                border = BorderStroke(1.dp, pillBorder),
+                border = BorderStroke(1.5.dp, pillBorder),
                 modifier = Modifier
                     .padding(top = 6.dp)
                     .widthIn(max = 300.dp)

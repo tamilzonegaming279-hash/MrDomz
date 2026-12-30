@@ -692,7 +692,7 @@ fun ConnectScreen(
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
                                 color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(44.dp)
@@ -709,7 +709,7 @@ fun ConnectScreen(
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
                                 color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(44.dp)
@@ -728,7 +728,7 @@ fun ConnectScreen(
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 2.dp)
@@ -810,7 +810,7 @@ fun PermissionsScreen(
     val readyCount = requiredCount - permissions.missingCoreLabels.size
     val animatedProgress by animateFloatAsState(
         targetValue = readyCount.toFloat() / requiredCount,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
         label = "perm_progress"
     )
 
@@ -985,7 +985,7 @@ fun PermissionsScreen(
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -1211,7 +1211,7 @@ fun VoiceSetupScreen(
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -1535,7 +1535,7 @@ private fun SpeakerPickerBottomSheet(
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
                                 color = if (isPreviewing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                                 modifier = Modifier.pressBounce {
                                     pickerSelected = sp
                                     pickerError = null
@@ -1635,7 +1635,7 @@ private fun PermissionCard(
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(1.5.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
             .pressBounce(onClick = onClick)
@@ -1898,7 +1898,7 @@ fun ConnectedHomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val jewelColor = if (brainLive && serverRunning) Color(0xFF259969) else Color(0xFFCA5858)
+                val jewelColor = if (brainLive && serverRunning) Color(0xFF00FF66) else Color(0xFFCA5858)
                 LiquidGlassSurface(
                     shape = CircleShape,
                     shadowElevation = 4.dp,
@@ -1940,7 +1940,7 @@ fun ConnectedHomeScreen(
                             .padding(2.dp)
                             .size(9.dp)
                             .clip(CircleShape)
-                            .background(if (isDarkStudio) Color(0xFF070A12) else Color.White)
+                            .background(if (isDarkStudio) Color(0xFF020403) else Color.White)
                             .padding(1.5.dp)
                             .clip(CircleShape)
                             .background(jewelColor)
@@ -1955,7 +1955,7 @@ fun ConnectedHomeScreen(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 6.dp)
@@ -2504,7 +2504,7 @@ fun ConnectedHomeScreen(
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
                                 color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
                                 modifier = Modifier.pressBounce {
                                     runCatching {
                                         context.startActivity(
@@ -2572,7 +2572,7 @@ fun ConnectedHomeScreen(
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                                     modifier = Modifier
                                         .weight(1f)
                                         .pressBounce {
@@ -2685,7 +2685,7 @@ fun ConnectedHomeScreen(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -2763,7 +2763,7 @@ fun ConnectedHomeScreen(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -2797,7 +2797,7 @@ fun ConnectedHomeScreen(
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
                                 color = if (memEnabled) SoftGreen.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, if (memEnabled) SoftGreen.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                                border = BorderStroke(1.5.dp, if (memEnabled) SoftGreen.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
                                 modifier = Modifier.pressBounce { ai.skydive.agent.core.MemoryStore.setEnabled(context, !memEnabled) }
                             ) {
                                 Text(
@@ -2810,7 +2810,7 @@ fun ConnectedHomeScreen(
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
                                 color = if (memSaveHistory) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, if (memSaveHistory) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                                border = BorderStroke(1.5.dp, if (memSaveHistory) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
                                 modifier = Modifier.pressBounce { ai.skydive.agent.core.MemoryStore.setSaveHistory(context, !memSaveHistory) }
                             ) {
                                 Text(
@@ -2834,7 +2834,7 @@ fun ConnectedHomeScreen(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -2886,7 +2886,7 @@ fun ConnectedHomeScreen(
                                     Surface(
                                         shape = RoundedCornerShape(999.dp),
                                         color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                                        border = BorderStroke(1.5.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
                                         modifier = Modifier.pressBounce { memModeInput = m }
                                     ) {
                                         Text(
@@ -2951,7 +2951,7 @@ fun ConnectedHomeScreen(
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
                                         color = MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.24f)),
+                                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.24f)),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
@@ -3040,7 +3040,7 @@ fun ConnectedHomeScreen(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, readinessTint.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.5.dp, readinessTint.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -3064,7 +3064,7 @@ fun ConnectedHomeScreen(
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
                                 color = readinessTint.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, readinessTint.copy(alpha = 0.4f))
+                                border = BorderStroke(1.5.dp, readinessTint.copy(alpha = 0.4f))
                             ) {
                                 Text(
                                     text = readiness.badgeText,
@@ -3083,7 +3083,7 @@ fun ConnectedHomeScreen(
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = if (isPausedOrUnresolved) SoftGreen.copy(alpha = 0.16f) else WarmAmber.copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, (if (isPausedOrUnresolved) SoftGreen else WarmAmber).copy(alpha = 0.45f)),
+                                border = BorderStroke(1.5.dp, (if (isPausedOrUnresolved) SoftGreen else WarmAmber).copy(alpha = 0.45f)),
                                 modifier = Modifier
                                     .weight(1f)
                                     .pressBounce {
@@ -3117,7 +3117,7 @@ fun ConnectedHomeScreen(
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
                                     modifier = Modifier.pressBounce {
                                         ai.skydive.agent.control.ExecutionControlGate.clearTimeline()
                                     }
@@ -3356,7 +3356,7 @@ fun ConnectedHomeScreen(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
                                 modifier = Modifier.pressBounce {
                                     localTtsUrl = ""
                                     localTtsLive = null
@@ -3383,7 +3383,7 @@ fun ConnectedHomeScreen(
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                     Column(Modifier.padding(16.dp)) {
@@ -3957,7 +3957,7 @@ fun ConnectedHomeScreen(
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                     Column(Modifier.padding(16.dp)) {
@@ -4095,7 +4095,7 @@ fun ConnectedHomeScreen(
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                     Column(Modifier.padding(16.dp)) {
@@ -4901,7 +4901,7 @@ private fun MemoryToastPill(
         Surface(
             shape = RoundedCornerShape(999.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            border = BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.42f)),
+            border = BorderStroke(1.5.dp, Color(0xFF39FF14).copy(alpha = 0.42f)),
             modifier = Modifier.fillMaxWidth(0.96f)
         ) {
             Row(
@@ -4912,7 +4912,7 @@ private fun MemoryToastPill(
                 Icon(
                     imageVector = Icons.Rounded.AutoAwesome,
                     contentDescription = "Memory",
-                    tint = Color(0xFF8B5CF6),
+                    tint = Color(0xFF39FF14),
                     modifier = Modifier.size(15.dp)
                 )
                 if (active != null) {
@@ -4941,7 +4941,7 @@ private fun MemoryToastPill(
                             text = "Undo",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF8B5CF6)
+                            color = Color(0xFF39FF14)
                         )
                     }
                     IconButton(
@@ -5060,7 +5060,7 @@ private fun LivingVoiceOrbPanel(
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         // 1. Clean single-line engine status pill: always shows Brain · Voice · Language + live connection state
-        val statusColor = if (brainLive) Color(0xFF259969) else Color(0xFFCA5858)
+        val statusColor = if (brainLive) Color(0xFF00FF66) else Color(0xFFCA5858)
         val statusBadge = if (isPaused) "Paused" else shortLangTag
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -5147,7 +5147,7 @@ private fun LivingVoiceOrbPanel(
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                     modifier = Modifier
                         .size(40.dp)
                         .pressBounce { stepChar(-1) }
@@ -5198,7 +5198,7 @@ private fun LivingVoiceOrbPanel(
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                     modifier = Modifier
                         .size(40.dp)
                         .pressBounce { stepChar(1) }
@@ -5261,7 +5261,7 @@ private fun LivingVoiceOrbPanel(
                 targetValue = when {
                     isPaused -> WarmAmber
                     orbState == VoiceOrbState.LISTENING -> SoftGreen
-                    orbState == VoiceOrbState.THINKING -> Color(0xFF7C3AED)
+                    orbState == VoiceOrbState.THINKING -> Color(0xFF00E676)
                     orbState == VoiceOrbState.SPEAKING -> SoftCoral
                     isDarkStudio -> WingedVisorTokens.RoyalCobalt
                     else -> WingedVisorTokens.RoyalCobalt
@@ -5417,7 +5417,7 @@ private fun MacroStudioPanel(
                 Surface(
                     shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -5540,7 +5540,7 @@ private fun MacroStudioPanel(
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -5605,7 +5605,7 @@ private fun MacroStudioPanel(
                     Surface(
                         shape = CircleShape,
                         color = SoftGreen.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, SoftGreen.copy(alpha = 0.35f)),
+                        border = BorderStroke(1.5.dp, SoftGreen.copy(alpha = 0.35f)),
                         modifier = Modifier
                             .size(44.dp)
                             .pressBounce { onRunMacro(macro.id) }
@@ -5687,8 +5687,8 @@ private fun AnimatedLiveCaptionCard(
     val dotColor = when {
         isPaused -> WarmAmber
         orbState == VoiceOrbState.LISTENING -> SoftGreen
-        orbState == VoiceOrbState.THINKING -> Color(0xFF8B5CF6)
-        orbState == VoiceOrbState.SPEAKING -> Color(0xFF00B8E6)
+        orbState == VoiceOrbState.THINKING -> Color(0xFF39FF14)
+        orbState == VoiceOrbState.SPEAKING -> Color(0xFF00FF9D)
         else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     }
     val stateLabel = when {
@@ -5749,7 +5749,7 @@ private fun AnimatedLiveCaptionCard(
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
+        border = BorderStroke(1.5.dp, cardBorder),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp)
@@ -5996,7 +5996,7 @@ private fun RichExplanationBubbleCard(
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
                     modifier = Modifier.pressBounce {
                         McpState.setHoloDossier(HoloSceneParser.fromRichCard(card))
                     }
@@ -6123,7 +6123,7 @@ fun RestrictedSettingsGuideDialog(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -6139,7 +6139,7 @@ fun RestrictedSettingsGuideDialog(
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
                                     color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
                                 ) {
                                     Text(
                                         "⋮",
@@ -6166,7 +6166,7 @@ fun RestrictedSettingsGuideDialog(
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = SoftGreen.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, SoftGreen.copy(alpha = 0.35f)),
+                        border = BorderStroke(1.5.dp, SoftGreen.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(

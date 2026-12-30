@@ -101,13 +101,13 @@ import ai.skydive.agent.voice.JarvisSessionState
 
 object WingedVisorTokens {
     // Core Logo Brand DNA
-    val MidnightSapphire = Color(0xFF0F1D3D)   // Squircle architectural base
-    val DeepCockpit = Color(0xFF0B152E)        // Mid-stage sapphire depth
-    val RoyalCobalt = Color(0xFF2563EB)        // Primary brand action & top squircle glow
-    val ElectricCobalt = Color(0xFF3B82F6)     // Active borders & focus highlights
-    val FrostedSkyCyan = Color(0xFF38BDF8)     // Winged glass refraction & visor pill optics
-    val SpecularIceRim = Color(0xFFBAE6FD)     // 1dp top-lit glass rim highlight
-    val ObsidianVisor = Color(0xFF070B14)      // Visor capsule & true AMOLED dark canvas
+    val MidnightSapphire = Color(0xFF081A0E)   // Squircle architectural base
+    val DeepCockpit = Color(0xFF040D07)        // Mid-stage sapphire depth
+    val RoyalCobalt = Color(0xFF00C853)        // Primary brand action & top squircle glow
+    val ElectricCobalt = Color(0xFF00FF66)     // Active borders & focus highlights
+    val FrostedSkyCyan = Color(0xFF39FF14)     // Winged glass refraction & visor pill optics
+    val SpecularIceRim = Color(0xFF86EFAC)     // 1dp top-lit glass rim highlight
+    val ObsidianVisor = Color(0xFF020403)      // Visor capsule & true AMOLED dark canvas
     val PearlRibbon = Color(0xFFFFFFFF)        // Outer wing crest & elevated light surface
 
     // Light / White Mode Surfaces (Crisp Pearl-Frost, 16.4:1 AAA Ink Contrast)
@@ -115,24 +115,24 @@ object WingedVisorTokens {
     val LightCard = Color(0xFFFFFFFF)
     val LightElevatedChip = Color(0xFFEDF2FA)
     val LightSubtleBorder = Color(0xFFE1E8F5)
-    val LightPrimaryInk = Color(0xFF0A1224)
+    val LightPrimaryInk = Color(0xFF030704)
     val LightSecondaryInk = Color(0xFF475569)
     val LightMutedInk = Color(0xFF64748B)
 
     // Dark / Obsidian-Sapphire Mode Surfaces
-    val DarkCanvas = Color(0xFF070B14)
-    val DarkCard = Color(0xFF0D1526)
-    val DarkElevatedChip = Color(0xFF13203B)
-    val DarkSubtleBorder = Color(0xFF1E2F52)
-    val DarkPrimaryInk = Color(0xFFF8FAFC)
-    val DarkSecondaryInk = Color(0xFF94A3B8)
+    val DarkCanvas = Color(0xFF020403)
+    val DarkCard = Color(0xFF061109)
+    val DarkElevatedChip = Color(0xFF0B2413)
+    val DarkSubtleBorder = Color(0xFF15803D)
+    val DarkPrimaryInk = Color(0xFFEBFFF2)
+    val DarkSecondaryInk = Color(0xFF7CA88E)
 
     // 11-State Semantic JARVIS Voice & Safety Accents
-    val ListeningEmerald = Color(0xFF10B981)
-    val ListeningAqua = Color(0xFF34D399)
-    val SpeakingSkyCyan = Color(0xFF38BDF8)
-    val ThinkingIris = Color(0xFF818CF8)
-    val ExecutingCobalt = Color(0xFF60A5FA)
+    val ListeningEmerald = Color(0xFF00FF66)
+    val ListeningAqua = Color(0xFF39FF14)
+    val SpeakingSkyCyan = Color(0xFF39FF14)
+    val ThinkingIris = Color(0xFF80FF00)
+    val ExecutingCobalt = Color(0xFF00FF9D)
     val HumanGateAmber = Color(0xFFF59E0B)
     val AlertCoral = Color(0xFFEF4444)
 }
@@ -143,17 +143,17 @@ object WingedVisorTokens {
 val WingedVisorPaletteSpec = SkydivePaletteSpec(
     id = "winged_visor",
     label = "Winged Visor",
-    swatchHex = 0xFF2563EB,
-    glassTopRgb = Triple(15, 29, 61),
-    glassMidRgb = Triple(11, 21, 46),
-    glassBotRgb = Triple(7, 11, 20),
-    glassRimAccentRgb = Triple(186, 230, 253),
+    swatchHex = 0xFF00C853,
+    glassTopRgb = Triple(4, 18, 9),
+    glassMidRgb = Triple(2, 10, 5),
+    glassBotRgb = Triple(3, 14, 7),
+    glassRimAccentRgb = Triple(57, 255, 20),
     light = lightColorScheme(
         primary = WingedVisorTokens.RoyalCobalt,
         onPrimary = WingedVisorTokens.PearlRibbon,
-        primaryContainer = Color(0xFFDBEAFE),
+        primaryContainer = Color(0xFFDCFCE7),
         onPrimaryContainer = WingedVisorTokens.MidnightSapphire,
-        secondary = Color(0xFF0284C7),
+        secondary = Color(0xFF16A34A),
         onSecondary = WingedVisorTokens.PearlRibbon,
         tertiary = WingedVisorTokens.ListeningEmerald,
         background = WingedVisorTokens.LightCanvas,
@@ -169,7 +169,7 @@ val WingedVisorPaletteSpec = SkydivePaletteSpec(
         primary = WingedVisorTokens.FrostedSkyCyan,
         onPrimary = WingedVisorTokens.ObsidianVisor,
         primaryContainer = WingedVisorTokens.MidnightSapphire,
-        onPrimaryContainer = Color(0xFFE0F2FE),
+        onPrimaryContainer = Color(0xFFD1FAE5),
         secondary = WingedVisorTokens.ExecutingCobalt,
         onSecondary = WingedVisorTokens.ObsidianVisor,
         tertiary = WingedVisorTokens.ListeningAqua,
@@ -304,7 +304,7 @@ fun WingedVisorEmblem(
 
         // 3. Outer Sculpted Pearl-White Aerodynamic Wing Ribbons
         val pearlBrush = Brush.linearGradient(
-            colors = listOf(Color.White, Color(0xFFDCEBFF)),
+            colors = listOf(Color.White, Color(0xFFD1FAE5)),
             start = Offset(cx, cy - h * 0.38f),
             end = Offset(cx, cy + h * 0.38f)
         )
@@ -336,7 +336,7 @@ fun WingedVisorEmblem(
         val visorCorner = CornerRadius(visorH * 0.5f, visorH * 0.5f)
 
         val visorBrush = Brush.verticalGradient(
-            colors = listOf(Color(0xFF13203B), WingedVisorTokens.ObsidianVisor, Color(0xFF0B1324)),
+            colors = listOf(Color(0xFF0B2413), WingedVisorTokens.ObsidianVisor, Color(0xFF030905)),
             startY = visorTopLeft.y,
             endY = visorTopLeft.y + visorH
         )
@@ -613,7 +613,7 @@ fun SkydiveTopBar(
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
         ) {
             IconButton(
                 onClick = onToggleTheme,
@@ -673,7 +673,7 @@ fun WingedVisorCockpitHeroCard(
                     Brush.radialGradient(
                         colors = listOf(
                             WingedVisorTokens.RoyalCobalt,
-                            Color(0xFF142B63),
+                            Color(0xFF0D331B),
                             WingedVisorTokens.DeepCockpit
                         ),
                         center = Offset(720f, 120f),
@@ -692,7 +692,7 @@ fun WingedVisorCockpitHeroCard(
                 Surface(
                     shape = CircleShape,
                     color = Color.White.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.48f))
+                    border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.48f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
@@ -755,7 +755,7 @@ fun WingedVisorCockpitHeroCard(
             ) { captionText ->
                 Text(
                     text = captionText,
-                    color = Color(0xFFE0F2FE),
+                    color = Color(0xFFD1FAE5),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
@@ -834,7 +834,7 @@ fun WingedVisorCockpitHeroCard(
                     onClick = onOpenLiveCall,
                     shape = RoundedCornerShape(16.dp),
                     color = WingedVisorTokens.FrostedSkyCyan.copy(alpha = 0.22f),
-                    border = BorderStroke(1.dp, WingedVisorTokens.SpecularIceRim.copy(alpha = 0.40f)),
+                    border = BorderStroke(1.5.dp, WingedVisorTokens.SpecularIceRim.copy(alpha = 0.40f)),
                     modifier = Modifier.height(46.dp)
                 ) {
                     Row(
@@ -871,7 +871,7 @@ fun ActiveContextMemoryBar(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
@@ -953,7 +953,7 @@ fun QuickVoicePromptRow(
                 onClick = { onPromptClick(prompt) },
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Text(
                     text = "\"$prompt\"",
@@ -997,7 +997,7 @@ fun CreatorChannelsConnectStrip(
             onClick = { launch(ytUrl) },
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.weight(1f)
         ) {
             Row(
@@ -1043,7 +1043,7 @@ fun CreatorChannelsConnectStrip(
             onClick = { launch(waUrl) },
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.weight(1f)
         ) {
             Row(
@@ -1096,7 +1096,7 @@ fun VerifiedExecutionRow(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(
             modifier = Modifier
@@ -1176,7 +1176,7 @@ fun WingedVisorLiveCallScreen(
                 Brush.verticalGradient(
                     colors = listOf(
                         WingedVisorTokens.MidnightSapphire,
-                        Color(0xFF0A1224),
+                        Color(0xFF030704),
                         WingedVisorTokens.ObsidianVisor
                     )
                 )
@@ -1212,7 +1212,7 @@ fun WingedVisorLiveCallScreen(
             Surface(
                 shape = CircleShape,
                 color = Color.White.copy(alpha = 0.08f),
-                border = BorderStroke(1.dp, WingedVisorTokens.SpecularIceRim.copy(alpha = 0.22f))
+                border = BorderStroke(1.5.dp, WingedVisorTokens.SpecularIceRim.copy(alpha = 0.22f))
             ) {
                 Text(
                     text = elapsedTimerText,
@@ -1265,7 +1265,7 @@ fun WingedVisorLiveCallScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
             color = Color.White.copy(alpha = 0.08f),
-            border = BorderStroke(1.dp, WingedVisorTokens.SpecularIceRim.copy(alpha = 0.22f))
+            border = BorderStroke(1.5.dp, WingedVisorTokens.SpecularIceRim.copy(alpha = 0.22f))
         ) {
             Row(
                 modifier = Modifier
@@ -1303,7 +1303,7 @@ fun WingedVisorLiveCallScreen(
                     onClick = onBargeIn,
                     shape = RoundedCornerShape(18.dp),
                     color = WingedVisorTokens.FrostedSkyCyan.copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, WingedVisorTokens.FrostedSkyCyan.copy(alpha = 0.38f))
+                    border = BorderStroke(1.5.dp, WingedVisorTokens.FrostedSkyCyan.copy(alpha = 0.38f))
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -1369,7 +1369,7 @@ fun HumanApprovalBottomSheetContent(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(
             modifier = Modifier

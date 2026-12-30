@@ -32,7 +32,7 @@ import ai.skydive.agent.R
 import ai.skydive.agent.ui.WingedVisorPaletteSpec
 
 // Legacy semantic tokens kept public for status badges & controls
-val SoftGreen = Color(0xFF0F766E)
+val SoftGreen = Color(0xFF00E676)
 val WarmAmber = Color(0xFFD97706)
 val SoftCoral = Color(0xFFDC2626)
 
@@ -96,9 +96,9 @@ val CleanSansBodyFamily = FontFamily.SansSerif
 val SkydiveFontPresets: List<SkydiveFontSpec> = listOf(
     SkydiveFontSpec(
         id = "modern",
-        label = "Clean",
+        label = "Matrix HUD",
         displayFamily = ManropeDisplayFamily,
-        labelFamily = ManropeLabelFamily,
+        labelFamily = SpaceMonoLabelFamily,
         bodyFamily = CleanSansBodyFamily
     ),
     SkydiveFontSpec(
@@ -129,15 +129,15 @@ val SkydivePalettes: List<SkydivePaletteSpec> = listOf(
     SkydivePaletteSpec(
         id = "cobalt",
         label = "Cobalt",
-        swatchHex = 0xFF0071E3,
-        glassTopRgb = Triple(15, 23, 42),
-        glassMidRgb = Triple(11, 18, 34),
-        glassBotRgb = Triple(15, 23, 40),
-        glassRimAccentRgb = Triple(147, 197, 253),
+        swatchHex = 0xFF00C853,
+        glassTopRgb = Triple(4, 18, 9),
+        glassMidRgb = Triple(2, 10, 5),
+        glassBotRgb = Triple(3, 14, 7),
+        glassRimAccentRgb = Triple(57, 255, 20),
         light = lightColorScheme(
-            primary = Color(0xFF0071E3),
+            primary = Color(0xFF00C853),
             onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFFDBEAFE),
+            primaryContainer = Color(0xFFDCFCE7),
             onPrimaryContainer = Color(0xFF1E3A8A),
             secondary = Color(0xFF6E6E73),
             onSecondary = Color(0xFFFFFFFF),
@@ -151,18 +151,18 @@ val SkydivePalettes: List<SkydivePaletteSpec> = listOf(
             error = Color(0xFFDC2626)
         ),
         dark = darkColorScheme(
-            primary = Color(0xFF60A5FA),
+            primary = Color(0xFF00FF9D),
             onPrimary = Color(0xFF0A1938),
             primaryContainer = Color(0xFF172554),
-            onPrimaryContainer = Color(0xFFDBEAFE),
-            secondary = Color(0xFF94A3B8),
+            onPrimaryContainer = Color(0xFFDCFCE7),
+            secondary = Color(0xFF7CA88E),
             onSecondary = Color(0xFF0F172A),
             background = Color(0xFF090D16),
-            onBackground = Color(0xFFF8FAFC),
+            onBackground = Color(0xFFEBFFF2),
             surface = Color(0xFF111827),
-            onSurface = Color(0xFFF8FAFC),
+            onSurface = Color(0xFFEBFFF2),
             surfaceVariant = Color(0xFF1E293B),
-            onSurfaceVariant = Color(0xFF94A3B8),
+            onSurfaceVariant = Color(0xFF7CA88E),
             outline = Color(0xFF334155),
             error = Color(0xFFF87171)
         )
@@ -170,13 +170,13 @@ val SkydivePalettes: List<SkydivePaletteSpec> = listOf(
     SkydivePaletteSpec(
         id = "jade",
         label = "Jade",
-        swatchHex = 0xFF0F766E,
-        glassTopRgb = Triple(14, 24, 30),
-        glassMidRgb = Triple(10, 19, 24),
-        glassBotRgb = Triple(14, 23, 29),
-        glassRimAccentRgb = Triple(94, 234, 212),
+        swatchHex = 0xFF00E676,
+        glassTopRgb = Triple(4, 18, 9),
+        glassMidRgb = Triple(2, 10, 5),
+        glassBotRgb = Triple(3, 14, 7),
+        glassRimAccentRgb = Triple(57, 255, 20),
         light = lightColorScheme(
-            primary = Color(0xFF0F766E),
+            primary = Color(0xFF00E676),
             onPrimary = Color(0xFFFFFFFF),
             primaryContainer = Color(0xFFCCFBF1),
             onPrimaryContainer = Color(0xFF115E59),
@@ -199,9 +199,9 @@ val SkydivePalettes: List<SkydivePaletteSpec> = listOf(
             secondary = Color(0xFF9CA3AF),
             onSecondary = Color(0xFF111827),
             background = Color(0xFF0B0F14),
-            onBackground = Color(0xFFF8FAFC),
+            onBackground = Color(0xFFEBFFF2),
             surface = Color(0xFF131922),
-            onSurface = Color(0xFFF8FAFC),
+            onSurface = Color(0xFFEBFFF2),
             surfaceVariant = Color(0xFF1E2730),
             onSurfaceVariant = Color(0xFF9CA3AF),
             outline = Color(0xFF33404A),
@@ -212,10 +212,10 @@ val SkydivePalettes: List<SkydivePaletteSpec> = listOf(
         id = "paper",
         label = "Paper",
         swatchHex = 0xFFB45309,
-        glassTopRgb = Triple(28, 24, 20),
-        glassMidRgb = Triple(22, 18, 15),
-        glassBotRgb = Triple(26, 22, 18),
-        glassRimAccentRgb = Triple(252, 211, 77),
+        glassTopRgb = Triple(4, 18, 9),
+        glassMidRgb = Triple(2, 10, 5),
+        glassBotRgb = Triple(3, 14, 7),
+        glassRimAccentRgb = Triple(57, 255, 20),
         light = lightColorScheme(
             primary = Color(0xFFB45309),
             onPrimary = Color(0xFFFFFFFF),
@@ -253,10 +253,10 @@ val SkydivePalettes: List<SkydivePaletteSpec> = listOf(
         id = "slate",
         label = "Slate",
         swatchHex = 0xFF4F46E5,
-        glassTopRgb = Triple(20, 20, 28),
-        glassMidRgb = Triple(15, 15, 22),
-        glassBotRgb = Triple(19, 19, 27),
-        glassRimAccentRgb = Triple(199, 210, 254),
+        glassTopRgb = Triple(4, 18, 9),
+        glassMidRgb = Triple(2, 10, 5),
+        glassBotRgb = Triple(3, 14, 7),
+        glassRimAccentRgb = Triple(57, 255, 20),
         light = lightColorScheme(
             primary = Color(0xFF4F46E5),
             onPrimary = Color(0xFFFFFFFF),
@@ -274,7 +274,7 @@ val SkydivePalettes: List<SkydivePaletteSpec> = listOf(
             error = Color(0xFFDC2626)
         ),
         dark = darkColorScheme(
-            primary = Color(0xFF818CF8),
+            primary = Color(0xFF80FF00),
             onPrimary = Color(0xFF151238),
             primaryContainer = Color(0xFF1E1B4B),
             onPrimaryContainer = Color(0xFFE0E7FF),
@@ -373,7 +373,7 @@ fun Modifier.pressBounce(
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) 0.96f else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
+            dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
         label = "press_scale"

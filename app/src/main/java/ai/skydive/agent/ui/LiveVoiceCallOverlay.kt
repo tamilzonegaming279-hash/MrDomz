@@ -115,10 +115,10 @@ fun LiveVoiceCallOverlay(
     val primaryColor by animateColorAsState(
         targetValue = when {
             isMuted -> Color(0xFFF59E0B)
-            orbState == VoiceOrbState.SPEAKING -> Color(0xFF38BDF8)
-            orbState == VoiceOrbState.LISTENING -> Color(0xFF34D399)
+            orbState == VoiceOrbState.SPEAKING -> Color(0xFF39FF14)
+            orbState == VoiceOrbState.LISTENING -> Color(0xFF39FF14)
             orbState == VoiceOrbState.THINKING -> Color(0xFFA78BFA)
-            else -> Color(0xFF60A5FA)
+            else -> Color(0xFF00FF9D)
         },
         animationSpec = tween(420),
         label = "live_call_primary"
@@ -126,10 +126,10 @@ fun LiveVoiceCallOverlay(
     val secondaryColor by animateColorAsState(
         targetValue = when {
             isMuted -> Color(0xFF78350F)
-            orbState == VoiceOrbState.SPEAKING -> Color(0xFF0284C7)
+            orbState == VoiceOrbState.SPEAKING -> Color(0xFF16A34A)
             orbState == VoiceOrbState.LISTENING -> Color(0xFF06B6D4)
             orbState == VoiceOrbState.THINKING -> Color(0xFFEC4899)
-            else -> Color(0xFF3B82F6)
+            else -> Color(0xFF00FF66)
         },
         animationSpec = tween(420),
         label = "live_call_secondary"
@@ -159,7 +159,7 @@ fun LiveVoiceCallOverlay(
                 Brush.verticalGradient(
                     colors = listOf(
                         WingedVisorTokens.MidnightSapphire,
-                        Color(0xFF0A1224),
+                        Color(0xFF030704),
                         WingedVisorTokens.ObsidianVisor
                     )
                 )
@@ -197,7 +197,7 @@ fun LiveVoiceCallOverlay(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(if (isMuted) Color(0xFFF59E0B) else Color(0xFF34D399))
+                                .background(if (isMuted) Color(0xFFF59E0B) else Color(0xFF39FF14))
                         )
                         Text(
                             text = "MrDomz",
@@ -379,7 +379,7 @@ fun LiveVoiceCallOverlay(
                         Surface(
                             shape = CircleShape,
                             color = if (isMuted) Color.White else Color.White.copy(alpha = 0.12f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.22f)),
                             modifier = Modifier
                                 .size(56.dp)
                                 .pressBounce {
@@ -408,7 +408,7 @@ fun LiveVoiceCallOverlay(
                         Surface(
                             shape = CircleShape,
                             color = WingedVisorTokens.FrostedSkyCyan.copy(alpha = 0.20f),
-                            border = BorderStroke(1.dp, WingedVisorTokens.FrostedSkyCyan.copy(alpha = 0.45f)),
+                            border = BorderStroke(1.5.dp, WingedVisorTokens.FrostedSkyCyan.copy(alpha = 0.45f)),
                             modifier = Modifier
                                 .size(56.dp)
                                 .pressBounce {

@@ -816,7 +816,7 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.foundation.layout.Box(
                         modifier = androidx.compose.ui.Modifier
                             .fillMaxSize()
-                            .background(androidx.compose.ui.graphics.Color(0xFF0A1224)),
+                            .background(androidx.compose.ui.graphics.Color(0xFF030704)),
                         contentAlignment = androidx.compose.ui.Alignment.Center
                     ) {
                         ai.skydive.agent.ui.JarvisRobotCompanion(

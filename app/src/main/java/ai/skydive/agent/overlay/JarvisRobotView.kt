@@ -77,7 +77,7 @@ class JarvisRobotView(context: Context) : View(context) {
             "aura" to CompanionSpec(
                 id = "aura",
                 accentA = 0xFF00D8FF.toInt(),
-                accentB = 0xFF8B5CF6.toInt(),
+                accentB = 0xFF39FF14.toInt(),
                 eqColor = 0xFF38F9FF.toInt(),
                 maskColor = 0xFF010205.toInt(),
                 sparkleColorA = 0xFF00E5FF.toInt(),
@@ -90,11 +90,11 @@ class JarvisRobotView(context: Context) : View(context) {
             "winged_visor" to CompanionSpec(
                 id = "winged_visor",
                 accentA = 0xFF00E5FF.toInt(),
-                accentB = 0xFF3B82F6.toInt(),
+                accentB = 0xFF00FF66.toInt(),
                 eqColor = 0xFF00E5FF.toInt(),
                 maskColor = 0xFF02040A.toInt(),
                 sparkleColorA = 0xFF38F9FF.toInt(),
-                sparkleColorB = 0xFF60A5FA.toInt(),
+                sparkleColorB = 0xFF00FF9D.toInt(),
                 mouthX = 0.014f, mouthY = 0.010f,
                 maskHW = 0.039f, maskHH = 0.015f,
                 eqYOffset = 0.006f, eqScale = 0.54f, eqBars = 5,
@@ -997,7 +997,7 @@ class JarvisRobotView(context: Context) : View(context) {
             val jewelR = 4.2f * density
             val jx = cx + auraR * 0.82f
             val jy = cy + auraR * 0.82f
-            jewelPaint.color = if (ai.skydive.agent.service.McpState.brainLive.value) 0xFF34D399.toInt() else 0xFFEF4444.toInt()
+            jewelPaint.color = if (ai.skydive.agent.service.McpState.brainLive.value) 0xFF39FF14.toInt() else 0xFFEF4444.toInt()
             canvas.drawCircle(jx, jy, jewelR, jewelPaint)
             canvas.drawCircle(jx, jy, jewelR, jewelStrokePaint)
         }
