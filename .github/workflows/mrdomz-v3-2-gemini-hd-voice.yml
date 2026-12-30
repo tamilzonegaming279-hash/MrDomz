@@ -1,0 +1,706 @@
+name: MrDomz v3.2 - Gemini Real HD Voice + Nova Siri
+
+on:
+  push:
+    paths:
+      - '.github/workflows/mrdomz-v3-2-gemini-hd-voice.yml'
+  workflow_dispatch:
+
+jobs:
+  build-mrdomz-v3-2:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Upgrade MrDomzLiveSpeaker to Gemini Real HD Neural Voice Engine
+        run: |
+          cat << 'KTEOF' > app/src/main/java/ai/skydive/agent/core/MrDomzLiveSpeaker.kt
+          package ai.skydive.agent.core
+
+          import android.content.Context
+          import android.media.AudioAttributes
+          import android.media.AudioFormat
+          import android.media.AudioTrack
+          import android.os.Bundle
+          import android.speech.tts.TextToSpeech
+          import android.speech.tts.Voice
+          import android.util.Base64
+          import kotlinx.coroutines.flow.MutableStateFlow
+          import kotlinx.coroutines.flow.StateFlow
+          import kotlinx.coroutines.flow.asStateFlow
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.io.BufferedOutputStream
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.nio.ByteBuffer
+          import java.nio.ByteOrder
+          import java.util.HashMap
+          import java.util.Locale
+          import java.util.concurrent.Executors
+          import java.util.concurrent.atomic.AtomicLong
+
+          enum class ActivePersona { DOMZ, SIRI, BOSS }
+
+          data class DialogueTurn(
+              val speaker: ActivePersona,
+              val text: String
+          )
+
+          private data class PcmClip(
+              val pcmBytes: ByteArray,
+              val sampleRate: Int
+          )
+
+          object MrDomzLiveSpeaker {
+
+              private val _currentPersona = MutableStateFlow(ActivePersona.DOMZ)
+              val currentPersona: StateFlow<ActivePersona> = _currentPersona.asStateFlow()
+
+              private val _activeMode = MutableStateFlow("domz")
+              val activeMode: StateFlow<String> = _activeMode.asStateFlow()
+
+              private val _isSpeakingNow = MutableStateFlow(false)
+              val isSpeakingNow: StateFlow<Boolean> = _isSpeakingNow.asStateFlow()
+
+              private val _isRoasting = MutableStateFlow(false)
+              val isRoasting: StateFlow<Boolean> = _isRoasting.asStateFlow()
+
+              private val _liveCaption = MutableStateFlow("MrDomz Matrix Ready")
+              val liveCaption: StateFlow<String> = _liveCaption.asStateFlow()
+
+              private val _voiceEngineStatus = MutableStateFlow("GEMINI HD READY")
+              val voiceEngineStatus: StateFlow<String> = _voiceEngineStatus.asStateFlow()
+
+              @Volatile
+              private var appContext: Context? = null
+
+              @Volatile
+              private var activeTrack: AudioTrack? = null
+
+              private val turnExecutor = Executors.newSingleThreadExecutor()
+              private val speakSession = AtomicLong(0L)
+
+              private val ttsModels = listOf(
+                  "gemini-3.8-flash-lite-tts",
+                  "gemini-3.8-flash-tts",
+                  "gemini-2.5-flash-preview-tts"
+              )
+
+              private val turnSplitRegex = Regex("""(?i)(?:^|\n|\s)\*{0,2}(MrDomz|Domz|Siri)\*{0,2}\s*:\s*""")
+              private val roastHintRegex = Regex("""(?i)(?:roast|chup reh|overacting|zombie|padh le|battery|nerd|savage|ouch|procrastinat|sharam|beizzati|dramatic|baka|lol|haha)""")
+
+              fun init(context: Context) {
+                  appContext = context.applicationContext
+              }
+
+              fun isSiriActive(): Boolean = _currentPersona.value == ActivePersona.SIRI
+
+              fun syncFromContext(context: Context) {
+                  init(context)
+                  syncFromMode(JarvisIdentity.activeMode(context))
+                  val hasKey = runCatching { AgentPrefs.getEffectiveGeminiApiKey(context).isNotBlank() }.getOrDefault(false)
+                  _voiceEngineStatus.value = if (hasKey) "GEMINI HD READY" else "ADD GEMINI KEY"
+              }
+
+              fun syncFromMode(mode: String) {
+                  val normalized = mode.trim().lowercase(Locale.US)
+                  _activeMode.value = normalized
+                  _currentPersona.value = when (normalized) {
+                      "siri" -> ActivePersona.SIRI
+                      "boss" -> ActivePersona.BOSS
+                      else -> ActivePersona.DOMZ
+                  }
+                  _isRoasting.value = false
+                  _liveCaption.value = when (normalized) {
+                      "siri" -> "Siri (Nova) Online"
+                      "couple" -> "Domz x Siri Live"
+                      "boss" -> "Terminal Stealth"
+                      else -> "MrDomz Matrix"
+                  }
+              }
+
+              fun stopAll() {
+                  speakSession.incrementAndGet()
+                  stopActiveTrack()
+                  _isSpeakingNow.value = false
+              }
+
+              private fun stopActiveTrack() {
+                  val track = activeTrack
+                  activeTrack = null
+                  if (track != null) {
+                      runCatching {
+                          if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                              track.pause()
+                              track.flush()
+                          }
+                          track.stop()
+                      }
+                      runCatching { track.release() }
+                  }
+              }
+
+              fun onTurnStart(speaker: ActivePersona, text: String) {
+                  _currentPersona.value = speaker
+                  _isSpeakingNow.value = true
+                  _isRoasting.value = speaker == ActivePersona.SIRI && roastHintRegex.containsMatchIn(text)
+                  val preview = text.trim().replace(Regex("""\s+"""), " ")
+                  _liveCaption.value = if (preview.length > 44) preview.take(44) + "..." else preview
+              }
+
+              fun onSpeechTextDetected(text: String) {
+                  val trimmed = text.trim()
+                  if (trimmed.isEmpty()) return
+                  val firstMatch = turnSplitRegex.find(trimmed)
+                  if (firstMatch != null) {
+                      val tag = firstMatch.groupValues[1].lowercase(Locale.US)
+                      val speaker = if (tag == "siri") ActivePersona.SIRI else ActivePersona.DOMZ
+                      onTurnStart(speaker, trimmed)
+                  } else {
+                      val speaker = when (_activeMode.value) {
+                          "siri" -> ActivePersona.SIRI
+                          "boss" -> ActivePersona.BOSS
+                          else -> _currentPersona.value
+                      }
+                      onTurnStart(speaker, trimmed)
+                  }
+              }
+
+              fun onTurnFinished() {
+                  _isSpeakingNow.value = false
+              }
+
+              fun parseDialogueTurns(raw: String): List<DialogueTurn> {
+                  val cleaned = raw.trim()
+                  if (cleaned.isEmpty()) return emptyList()
+                  val matches = turnSplitRegex.findAll(cleaned).toList()
+                  if (matches.isEmpty()) {
+                      val fallback = when (_activeMode.value) {
+                          "siri" -> ActivePersona.SIRI
+                          "boss" -> ActivePersona.BOSS
+                          else -> _currentPersona.value
+                      }
+                      return listOf(DialogueTurn(fallback, cleaned))
+                  }
+
+                  val turns = mutableListOf<DialogueTurn>()
+                  val prefix = cleaned.substring(0, matches.first().range.first).trim()
+                  if (prefix.isNotEmpty()) {
+                      val fallback = if (_activeMode.value == "siri") ActivePersona.SIRI else ActivePersona.DOMZ
+                      turns.add(DialogueTurn(fallback, prefix))
+                  }
+
+                  for (i in matches.indices) {
+                      val m = matches[i]
+                      val tag = m.groupValues[1].lowercase(Locale.US)
+                      val speaker = if (tag == "siri") ActivePersona.SIRI else ActivePersona.DOMZ
+                      val start = m.range.last + 1
+                      val end = if (i + 1 < matches.size) matches[i + 1].range.first else cleaned.length
+                      val body = cleaned.substring(start, end).trim()
+                      if (body.isNotEmpty()) {
+                          turns.add(DialogueTurn(speaker, body))
+                      }
+                  }
+                  return turns
+              }
+
+              fun testGeminiVoice(context: Context, speaker: ActivePersona) {
+                  init(context)
+                  val mode = when (speaker) {
+                      ActivePersona.SIRI -> "siri"
+                      ActivePersona.BOSS -> "boss"
+                      ActivePersona.DOMZ -> "domz"
+                  }
+                  JarvisIdentity.setMode(context, mode)
+                  val line = when (speaker) {
+                      ActivePersona.SIRI -> "Hey cutie! Siri live hai ab real voice mein. Paani piya ya phir bina break ke screen dekh rahe ho?"
+                      ActivePersona.DOMZ -> "Yo boss, MrDomz Matrix online hai. Real Gemini HD voice locked and loaded!"
+                      ActivePersona.BOSS -> "Stealth terminal mode active."
+                  }
+                  val sessionId = speakSession.incrementAndGet()
+                  stopActiveTrack()
+                  turnExecutor.execute {
+                      val ok = playTurnWithGemini(DialogueTurn(speaker, line), sessionId)
+                      if (!ok && speakSession.get() == sessionId) {
+                          _voiceEngineStatus.value = "CHECK GEMINI API KEY"
+                      }
+                      if (speakSession.get() == sessionId) {
+                          onTurnFinished()
+                      }
+                  }
+              }
+
+              private fun voiceNameFor(speaker: ActivePersona): String = when (speaker) {
+                  ActivePersona.SIRI -> "Aoede"
+                  ActivePersona.DOMZ -> "Fenrir"
+                  ActivePersona.BOSS -> "Orus"
+              }
+
+              private fun fetchGeminiAudioClip(apiKey: String, speaker: ActivePersona, text: String): PcmClip? {
+                  val cleanText = text
+                      .replace(Regex("""[*_`#~]"""), "")
+                      .replace(Regex("""\s+"""), " ")
+                      .trim()
+                  if (cleanText.isEmpty()) return null
+
+                  val voiceName = voiceNameFor(speaker)
+
+                  for (model in ttsModels) {
+                      val clip = runCatching {
+                          callGeminiTtsEndpoint(apiKey, model, voiceName, cleanText)
+                      }.getOrNull()
+                      if (clip != null && clip.pcmBytes.isNotEmpty()) {
+                          _voiceEngineStatus.value = "GEMINI HD ($voiceName)"
+                          return clip
+                      }
+                  }
+                  return null
+              }
+
+              private fun callGeminiTtsEndpoint(
+                  apiKey: String,
+                  model: String,
+                  voiceName: String,
+                  text: String
+              ): PcmClip? {
+                  val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+                  val conn = (endpoint.openConnection() as HttpURLConnection).apply {
+                      requestMethod = "POST"
+                      connectTimeout = 9000
+                      readTimeout = 20000
+                      doOutput = true
+                      setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                      setRequestProperty("x-goog-api-key", apiKey)
+                  }
+
+                  val body = JSONObject().apply {
+                      put("contents", JSONArray().put(
+                          JSONObject().apply {
+                              put("role", "user")
+                              put("parts", JSONArray().put(JSONObject().put("text", text)))
+                          }
+                      ))
+                      put("generationConfig", JSONObject().apply {
+                          put("responseModalities", JSONArray().put("AUDIO"))
+                          put("speechConfig", JSONObject().apply {
+                              put("voiceConfig", JSONObject().apply {
+                                  put("prebuiltVoiceConfig", JSONObject().put("voiceName", voiceName))
+                              })
+                          })
+                      })
+                  }
+
+                  try {
+                      BufferedOutputStream(conn.outputStream).use { out ->
+                          out.write(body.toString().toByteArray(Charsets.UTF_8))
+                          out.flush()
+                      }
+                      if (conn.responseCode !in 200..299) {
+                          return null
+                      }
+                      val respText = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                      val root = JSONObject(respText)
+                      val candidates = root.optJSONArray("candidates") ?: return null
+                      if (candidates.length() == 0) return null
+                      val parts = candidates.getJSONObject(0)
+                          .optJSONObject("content")
+                          ?.optJSONArray("parts") ?: return null
+
+                      for (i in 0 until parts.length()) {
+                          val p = parts.getJSONObject(i)
+                          val inline = p.optJSONObject("inlineData") ?: p.optJSONObject("inline_data") ?: continue
+                          val b64 = inline.optString("data", "")
+                          if (b64.isBlank()) continue
+                          val mime = inline.optString("mimeType", "").ifBlank { inline.optString("mime_type", "") }
+                          val rawBytes = Base64.decode(b64, Base64.DEFAULT)
+                          return decodeToPcm(rawBytes, mime)
+                      }
+                      return null
+                  } finally {
+                      conn.disconnect()
+                  }
+              }
+
+              private fun decodeToPcm(raw: ByteArray, mimeType: String): PcmClip {
+                  // Handle WAV container (RIFF header returned by Gemini 3.8 TTS unary calls)
+                  if (raw.size > 44 &&
+                      raw[0] == 'R'.code.toByte() &&
+                      raw[1] == 'I'.code.toByte() &&
+                      raw[2] == 'F'.code.toByte() &&
+                      raw[3] == 'F'.code.toByte()
+                  ) {
+                      val sr = ByteBuffer.wrap(raw, 24, 4).order(ByteOrder.LITTLE_ENDIAN).int
+                          .takeIf { it in 8000..48000 } ?: 24000
+                      var pos = 12
+                      while (pos + 8 <= raw.size) {
+                          val id = String(raw, pos, 4, Charsets.US_ASCII)
+                          val chunkSize = ByteBuffer.wrap(raw, pos + 4, 4).order(ByteOrder.LITTLE_ENDIAN).int
+                          if (id == "data") {
+                              val start = pos + 8
+                              val end = minOf(raw.size, start + maxOf(0, chunkSize))
+                              val pcm = if (end > start) raw.copyOfRange(start, end) else raw.copyOfRange(start, raw.size)
+                              return PcmClip(pcm, sr)
+                          }
+                          if (chunkSize <= 0) break
+                          pos += 8 + chunkSize + (chunkSize and 1)
+                      }
+                      return PcmClip(raw.copyOfRange(44, raw.size), sr)
+                  }
+
+                  // Raw 16-bit signed little-endian PCM (e.g. audio/L16;codec=pcm;rate=24000)
+                  val rateMatch = Regex("""rate=(\d+)""").find(mimeType)
+                  val sr = rateMatch?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 8000..48000 } ?: 24000
+                  return PcmClip(raw, sr)
+              }
+
+              private fun playPcmClip(clip: PcmClip, sessionId: Long): Boolean {
+                  if (clip.pcmBytes.size < 2 || speakSession.get() != sessionId) return false
+                  val minBuf = AudioTrack.getMinBufferSize(
+                      clip.sampleRate,
+                      AudioFormat.CHANNEL_OUT_MONO,
+                      AudioFormat.ENCODING_PCM_16BIT
+                  ).coerceAtLeast(4096)
+
+                  val track = AudioTrack.Builder()
+                      .setAudioAttributes(
+                          AudioAttributes.Builder()
+                              .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                              .build()
+                      )
+                      .setAudioFormat(
+                          AudioFormat.Builder()
+                              .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                              .setSampleRate(clip.sampleRate)
+                              .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                              .build()
+                      )
+                      .setBufferSizeInBytes(minBuf * 2)
+                      .setTransferMode(AudioTrack.MODE_STREAM)
+                      .build()
+
+                  activeTrack = track
+                  try {
+                      track.play()
+                      val total = clip.pcmBytes.size
+                      var offset = 0
+                      val chunk = 4096
+                      while (offset < total && speakSession.get() == sessionId) {
+                          val len = minOf(chunk, total - offset)
+                          val written = track.write(clip.pcmBytes, offset, len)
+                          if (written <= 0) break
+                          offset += written
+                      }
+                      // Wait briefly for tail frames to finish playing
+                      val totalFrames = total / 2
+                      var guardMs = 0L
+                      while (speakSession.get() == sessionId && guardMs < 4000L) {
+                          val played = runCatching { track.playbackHeadPosition }.getOrDefault(totalFrames)
+                          if (played >= totalFrames - 256) break
+                          Thread.sleep(40L)
+                          guardMs += 40L
+                      }
+                      return speakSession.get() == sessionId
+                  } catch (_: Throwable) {
+                      return false
+                  } finally {
+                      if (activeTrack === track) {
+                          activeTrack = null
+                      }
+                      runCatching { track.stop() }
+                      runCatching { track.release() }
+                  }
+              }
+
+              private fun playTurnWithGemini(turn: DialogueTurn, sessionId: Long): Boolean {
+                  val ctx = appContext ?: return false
+                  val apiKey = runCatching { AgentPrefs.getEffectiveGeminiApiKey(ctx) }.getOrDefault("").trim()
+                  if (apiKey.isEmpty()) {
+                      _voiceEngineStatus.value = "NO GEMINI KEY"
+                      return false
+                  }
+                  onTurnStart(turn.speaker, turn.text)
+                  val clip = fetchGeminiAudioClip(apiKey, turn.speaker, turn.text) ?: return false
+                  if (speakSession.get() != sessionId) return true
+                  return playPcmClip(clip, sessionId)
+              }
+
+              private fun fallbackSpeakLocal(
+                  tts: TextToSpeech,
+                  turn: DialogueTurn,
+                  queueMode: Int,
+                  params: Bundle?,
+                  utteranceId: String?,
+                  sessionId: Long
+              ) {
+                  _voiceEngineStatus.value = "OFFLINE FALLBACK"
+                  onTurnStart(turn.speaker, turn.text)
+                  runCatching {
+                      when (turn.speaker) {
+                          ActivePersona.SIRI -> { tts.setPitch(1.18f); tts.setSpeechRate(1.03f) }
+                          ActivePersona.DOMZ -> { tts.setPitch(0.88f); tts.setSpeechRate(1.01f) }
+                          ActivePersona.BOSS -> { tts.setPitch(1.00f); tts.setSpeechRate(1.00f) }
+                      }
+                  }
+                  val res = runCatching { tts.speak(turn.text, queueMode, params, utteranceId) }.getOrDefault(TextToSpeech.ERROR)
+                  if (res != TextToSpeech.SUCCESS) {
+                      runCatching {
+                          tts.setPitch(1.0f)
+                          tts.setSpeechRate(1.0f)
+                          tts.speak(turn.text, queueMode, params, utteranceId)
+                      }
+                  }
+                  waitUntilTtsQuiet(tts, sessionId)
+              }
+
+              @Suppress("DEPRECATION")
+              private fun fallbackSpeakLocalLegacy(
+                  tts: TextToSpeech,
+                  turn: DialogueTurn,
+                  queueMode: Int,
+                  params: HashMap<String, String>?,
+                  sessionId: Long
+              ) {
+                  _voiceEngineStatus.value = "OFFLINE FALLBACK"
+                  onTurnStart(turn.speaker, turn.text)
+                  runCatching {
+                      when (turn.speaker) {
+                          ActivePersona.SIRI -> { tts.setPitch(1.18f); tts.setSpeechRate(1.03f) }
+                          ActivePersona.DOMZ -> { tts.setPitch(0.88f); tts.setSpeechRate(1.01f) }
+                          ActivePersona.BOSS -> { tts.setPitch(1.00f); tts.setSpeechRate(1.00f) }
+                      }
+                  }
+                  runCatching { tts.speak(turn.text, queueMode, params) }
+                  waitUntilTtsQuiet(tts, sessionId)
+              }
+
+              fun speakSmart(
+                  tts: TextToSpeech?,
+                  text: CharSequence?,
+                  queueMode: Int,
+                  params: Bundle?,
+                  utteranceId: String?
+              ): Int {
+                  if (text == null) return TextToSpeech.ERROR
+                  val turns = parseDialogueTurns(text.toString())
+                  if (turns.isEmpty()) return TextToSpeech.SUCCESS
+
+                  val sessionId = speakSession.incrementAndGet()
+                  stopActiveTrack()
+                  runCatching { tts?.stop() }
+
+                  turnExecutor.execute {
+                      try {
+                          val baseId = utteranceId ?: "mrdomz_$sessionId"
+                          for (idx in turns.indices) {
+                              if (speakSession.get() != sessionId) return@execute
+                              val turn = turns[idx]
+                              val playedGemini = playTurnWithGemini(turn, sessionId)
+                              if (!playedGemini && tts != null && speakSession.get() == sessionId) {
+                                  val qMode = if (idx == 0) queueMode else TextToSpeech.QUEUE_FLUSH
+                                  val uid = if (idx == turns.lastIndex) utteranceId else "${baseId}_$idx"
+                                  fallbackSpeakLocal(tts, turn, qMode, params, uid, sessionId)
+                              }
+                              if (idx < turns.lastIndex && speakSession.get() == sessionId) {
+                                  Thread.sleep(140L)
+                              }
+                          }
+                      } catch (_: Throwable) {
+                      } finally {
+                          if (speakSession.get() == sessionId) {
+                              onTurnFinished()
+                          }
+                      }
+                  }
+                  return TextToSpeech.SUCCESS
+              }
+
+              @Suppress("DEPRECATION")
+              fun speakSmart(
+                  tts: TextToSpeech?,
+                  text: String?,
+                  queueMode: Int,
+                  params: HashMap<String, String>?
+              ): Int {
+                  if (text == null) return TextToSpeech.ERROR
+                  val turns = parseDialogueTurns(text)
+                  if (turns.isEmpty()) return TextToSpeech.SUCCESS
+
+                  val sessionId = speakSession.incrementAndGet()
+                  stopActiveTrack()
+                  runCatching { tts?.stop() }
+
+                  turnExecutor.execute {
+                      try {
+                          for (idx in turns.indices) {
+                              if (speakSession.get() != sessionId) return@execute
+                              val turn = turns[idx]
+                              val playedGemini = playTurnWithGemini(turn, sessionId)
+                              if (!playedGemini && tts != null && speakSession.get() == sessionId) {
+                                  val qMode = if (idx == 0) queueMode else TextToSpeech.QUEUE_FLUSH
+                                  fallbackSpeakLocalLegacy(tts, turn, qMode, params, sessionId)
+                              }
+                              if (idx < turns.lastIndex && speakSession.get() == sessionId) {
+                                  Thread.sleep(140L)
+                              }
+                          }
+                      } catch (_: Throwable) {
+                      } finally {
+                          if (speakSession.get() == sessionId) {
+                              onTurnFinished()
+                          }
+                      }
+                  }
+                  return TextToSpeech.SUCCESS
+              }
+
+              private fun waitUntilTtsQuiet(tts: TextToSpeech, sessionId: Long) {
+                  var waited = 0L
+                  while (waited < 650L && speakSession.get() == sessionId) {
+                      val speaking = runCatching { tts.isSpeaking }.getOrDefault(false)
+                      if (speaking) break
+                      Thread.sleep(50L)
+                      waited += 50L
+                  }
+                  var elapsed = 0L
+                  while (elapsed < 22000L && speakSession.get() == sessionId) {
+                      val speaking = runCatching { tts.isSpeaking }.getOrDefault(false)
+                      if (!speaking) break
+                      Thread.sleep(75L)
+                      elapsed += 75L
+                  }
+              }
+          }
+          KTEOF
+
+      - name: Add 1-Tap Gemini HD Voice Test Buttons & Status Badge to Live Avatar Panel
+        run: |
+          python3 - << 'PYEOF'
+          import os, re
+
+          # 1. Ensure JarvisIdentity initializes MrDomzLiveSpeaker context on mode changes
+          id_path = "app/src/main/java/ai/skydive/agent/core/JarvisIdentity.kt"
+          if os.path.exists(id_path):
+              with open(id_path, "r", encoding="utf-8") as f:
+                  t = f.read()
+              if "MrDomzLiveSpeaker.init(c)" not in t:
+                  t = t.replace(
+                      'MrDomzLiveSpeaker.syncFromMode(mode)',
+                      'MrDomzLiveSpeaker.init(c)\n        MrDomzLiveSpeaker.syncFromMode(mode)'
+                  )
+                  with open(id_path, "w", encoding="utf-8") as f:
+                      f.write(t)
+                  print("[IDENTITY] Added MrDomzLiveSpeaker.init(c)")
+
+          # 2. Add Live HD Voice status + 1-tap TEST DOMZ / TEST SIRI buttons to MrDomzLiveAvatarTheme.kt
+          ui_path = "app/src/main/java/ai/skydive/agent/ui/MrDomzLiveAvatarTheme.kt"
+          if os.path.exists(ui_path):
+              with open(ui_path, "r", encoding="utf-8") as f:
+                  u = f.read()
+              if "voiceEngineStatus" not in u:
+                  u = u.replace(
+                      'val isRoasting by MrDomzLiveSpeaker.isRoasting.collectAsState()',
+                      'val isRoasting by MrDomzLiveSpeaker.isRoasting.collectAsState()\n              val voiceStatus by MrDomzLiveSpeaker.voiceEngineStatus.collectAsState()'
+                  )
+                  target = 'val xp = JarvisIdentity.bondXp(context)'
+                  test_row = '''Row(
+                                      horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                      verticalAlignment = Alignment.CenterVertically
+                                  ) {
+                                      SquadModeChip(
+                                          label = "TEST DOMZ",
+                                          selected = false,
+                                          accent = Color(0xFF39FF14)
+                                      ) {
+                                          MrDomzLiveSpeaker.testGeminiVoice(context, ActivePersona.DOMZ)
+                                      }
+                                      SquadModeChip(
+                                          label = "TEST SIRI",
+                                          selected = false,
+                                          accent = Color(0xFFFF2E93)
+                                      ) {
+                                          MrDomzLiveSpeaker.testGeminiVoice(context, ActivePersona.SIRI)
+                                      }
+                                      Text(
+                                          text = voiceStatus,
+                                          color = Color(0xFF38BDF8),
+                                          fontSize = 9.sp,
+                                          fontWeight = FontWeight.Bold
+                                      )
+                                  }
+
+                                  Spacer(modifier = Modifier.height(5.dp))
+
+                                  val xp = JarvisIdentity.bondXp(context)'''
+                  u = u.replace(target, test_row, 1)
+                  with open(ui_path, "w", encoding="utf-8") as f:
+                      f.write(u)
+                  print("[UI] Added 1-tap Gemini HD Voice test chips & status badge")
+
+          # 3. Also sync Gemini Live WebSocket voiceName if present in voice/
+          voice_dir = "app/src/main/java/ai/skydive/agent/voice"
+          if os.path.isdir(voice_dir):
+              for fn in sorted(os.listdir(voice_dir)):
+                  if not fn.endswith(".kt"):
+                      continue
+                  fp = os.path.join(voice_dir, fn)
+                  with open(fp, "r", encoding="utf-8") as f:
+                      vc = f.read()
+                  if "prebuiltVoiceConfig" in vc or "voiceName" in vc:
+                      print(f"[LIVE-VOICE-SCAN] Found Gemini Live voice config in {fn}")
+
+          # 4. Bump Version Name to 3.2.0-GeminiHD-Voice
+          gradle_path = "app/build.gradle.kts"
+          if os.path.exists(gradle_path):
+              with open(gradle_path, "r", encoding="utf-8") as f:
+                  g = f.read()
+              g2 = re.sub(r'versionName\s*=\s*"[^"]*"', 'versionName = "3.2.0-GeminiHD-Voice"', g, count=1)
+              if g2 != g:
+                  with open(gradle_path, "w", encoding="utf-8") as f:
+                      f.write(g2)
+                  print("[VERSION] Updated versionName to 3.2.0-GeminiHD-Voice")
+          PYEOF
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Verify Kotlin Compilation
+        run: |
+          chmod +x gradlew
+          ./gradlew compileSideloadDebugKotlin
+
+      - name: Save MrDomz v3.2 to repo
+        run: |
+          git config user.name "DravenFr-Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "MrDomz v3.2: Real Gemini HD Neural Voice (Fenrir & Aoede) + Nova Siri"
+            git push || echo "::warning::Could not push back to repo, continuing with APK build."
+          fi
+
+      - name: Build Final MrDomz v3.2 APK
+        run: |
+          ./gradlew assembleSideloadDebug
+
+      - name: Upload Final MrDomz v3.2 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MrDomz-v3.2-GeminiHD-Voice-APK
+          path: app/build/outputs/apk/sideload/debug/*.apk
+          if-no-files-found: error
