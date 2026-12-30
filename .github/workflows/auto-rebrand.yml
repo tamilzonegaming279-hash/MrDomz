@@ -1,0 +1,134 @@
+name: Auto-Rebrand and Build MrDomz
+
+on:
+  push:
+    paths:
+      - '.github/workflows/auto-rebrand.yml'
+  workflow_dispatch:
+
+jobs:
+  rebrand-and-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Auto-rebrand to MrDomz & DravenFr
+        run: |
+          python3 - << 'EOF'
+          import os
+          import re
+
+          SKIP_DIRS = {'.git', '.github', 'build', '.gradle', 'gradle'}
+          SKIP_FILES = {
+              'build.gradle.kts', 'build.gradle',
+              'settings.gradle.kts', 'settings.gradle',
+              'AndroidManifest.xml',
+              'LICENSE', 'LICENSE.md', 'LICENSE.txt', 'NOTICE',
+          }
+
+          URL_SPLIT_RE = re.compile(r'(https?://[^\s"\'<>)]+)')
+          DEEPX_TITLE_RE = re.compile(r'(?<![A-Za-z0-9_/\-$])Deepx(?![A-Za-z0-9_/\-]|\.[A-Za-z0-9_])')
+          DEEPX_UPPER_RE = re.compile(r'(?<![A-Za-z0-9_/\-$])DEEPX(?![A-Za-z0-9_/\-]|\.[A-Za-z0-9_])')
+          DIPESH_HANDLE_RE = re.compile(r'(?<![A-Za-z0-9_/\-$])(?:dipeshkrydv|dipeshkyd|deepeshkyd)(?![A-Za-z0-9_/\-])', re.IGNORECASE)
+          DIPESH_NAME_RE = re.compile(r'(?<![A-Za-z0-9_/\-$])(?:dipesh|deepesh)(?![A-Za-z0-9_/\-])', re.IGNORECASE)
+
+          def rebrand_chunk(text):
+              parts = URL_SPLIT_RE.split(text)
+              out = []
+              for i, part in enumerate(parts):
+                  if i % 2 == 1:
+                      out.append(part)
+                      continue
+                  part = DIPESH_HANDLE_RE.sub('DravenFr', part)
+                  part = DIPESH_NAME_RE.sub('DravenFr (Naveen)', part)
+                  part = DEEPX_UPPER_RE.sub('MRDOMZ', part)
+                  part = DEEPX_TITLE_RE.sub('MrDomz', part)
+                  out.append(part)
+              return ''.join(out)
+
+          KT_TOKEN_RE = re.compile(
+              r'(?P<comment>//[^\n]*|/\*[\s\S]*?\*/)'
+              r'|(?P<str>"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*")'
+          )
+          XML_TEXT_RE = re.compile(r'(?<=>)([^<]+)(?=<)')
+          XML_ATTR_RE = re.compile(r'(android:(?:text|contentDescription|hint|label|title)=")([^"]*)(")')
+
+          changed_files = []
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+              for fname in files:
+                  if fname in SKIP_FILES:
+                      continue
+                  path = os.path.join(root, fname)
+                  ext = os.path.splitext(fname)[1].lower()
+                  if ext not in {'.kt', '.java', '.xml', '.md', '.txt'}:
+                      continue
+                  try:
+                      with open(path, 'r', encoding='utf-8') as f:
+                          original = f.read()
+                  except UnicodeDecodeError:
+                      continue
+
+                  if ext in {'.md', '.txt'}:
+                      updated = rebrand_chunk(original)
+                  elif ext == '.xml':
+                      updated = XML_TEXT_RE.sub(lambda m: rebrand_chunk(m.group(1)), original)
+                      updated = XML_ATTR_RE.sub(lambda m: m.group(1) + rebrand_chunk(m.group(2)) + m.group(3), updated)
+                  else:
+                      updated = KT_TOKEN_RE.sub(
+                          lambda m: m.group('comment') if m.group('comment') is not None else rebrand_chunk(m.group('str')),
+                          original
+                      )
+
+                  if updated != original:
+                      with open(path, 'w', encoding='utf-8') as f:
+                          f.write(updated)
+                      changed_files.append(path)
+
+          print(f"=== UPDATED {len(changed_files)} FILES ===")
+          for p in sorted(changed_files):
+              print("  -", p)
+          EOF
+
+      - name: Show remaining untouched mentions
+        run: |
+          grep -rnI -iE "deepx|dipesh|deepesh" --exclude-dir=.git --exclude-dir=.github --exclude-dir=build . || echo "Zero remaining matches!"
+
+      - name: Save rebranded files to repo
+        run: |
+          git config user.name "DravenFr-Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Auto-rebrand visible text to MrDomz by DravenFr (Naveen)"
+            git push || echo "::warning::Could not push back to repo. Enable Read and write permissions in Settings > Actions > General to save the edited files."
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build Rebranded MrDomz APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleSideloadDebug
+
+      - name: Upload Rebranded MrDomz APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MrDomz-Rebranded-APK
+          path: app/build/outputs/apk/sideload/debug/*.apk
+          if-no-files-found: error
