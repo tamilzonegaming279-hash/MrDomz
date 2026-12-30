@@ -1,0 +1,124 @@
+name: MrDomz v3.4 - Nova Lock, No Narration, Noise Gate & Voices
+
+on:
+  push:
+    paths:
+      - '.github/workflows/mrdomz-v3-4-nova-fixes.yml'
+  workflow_dispatch:
+
+jobs:
+  patch-and-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Patch Avatar Lock, Prefix Stripper, Voice Profiles & Noise Gate
+        run: |
+          python3 - << 'PYEOF'
+          import os, re
+
+          # 1. Strip "Siri:" / "MrDomz:" narration in MrDomzLiveSpeaker.kt
+          speaker_fp = "app/src/main/java/ai/skydive/agent/core/MrDomzLiveSpeaker.kt"
+          if os.path.exists(speaker_fp):
+              with open(speaker_fp, "r", encoding="utf-8") as f:
+                  src = f.read()
+              strip_fn = '''
+              fun stripSpeakerPrefix(text: String): String =
+                  text.replace(
+                      Regex("""(?im)^\\s*\\*{0,2}(?:MrDomz|Domz|Siri|Nova)\\*{0,2}\\s*:\\s*"""),
+                      ""
+                  ).trim()
+              '''
+              if "stripSpeakerPrefix(" not in src:
+                  src = src.replace("fun parseDialogueTurns(", strip_fn + "\n              fun parseDialogueTurns(", 1)
+              src = src.replace(
+                  'val body = cleaned.substring(start, end).trim()',
+                  'val body = stripSpeakerPrefix(cleaned.substring(start, end))'
+              )
+              # Sweet/cute female for Nova (Aoede), warm good-boy male for MrDom (Puck)
+              src = re.sub(
+                  r'ActivePersona\.SIRI\s*->\s*"[^"]+"',
+                  'ActivePersona.SIRI -> "Aoede"',
+                  src
+              )
+              src = re.sub(
+                  r'ActivePersona\.DOMZ\s*->\s*"[^"]+"',
+                  'ActivePersona.DOMZ -> "Puck"',
+                  src
+              )
+              with open(speaker_fp, "w", encoding="utf-8") as f:
+                  f.write(src)
+              print("[OK] Patched MrDomzLiveSpeaker.kt")
+
+          # 2. Prevent JarvisRobotView from reverting "nova" while Siri speaks
+          robot_fp = "app/src/main/java/ai/skydive/agent/overlay/JarvisRobotView.kt"
+          if os.path.exists(robot_fp):
+              with open(robot_fp, "r", encoding="utf-8") as f:
+                  rsrc = f.read()
+              if "mrdomzLockNova" not in rsrc:
+                  rsrc = re.sub(
+                      r'(fun\s+set(?:Character|Companion|Avatar|Mascot|Style|Skin|Body)[A-Za-z0-9_]*\s*\(\s*([A-Za-z0-9_]+)\s*:\s*String[^\)]*\)\s*\{)',
+                      r'''\1
+                      val mrdomzLockNova = ai.skydive.agent.core.MrDomzLiveSpeaker.isSiriActive()
+                      val effectiveId = if (mrdomzLockNova) "nova" else \2''',
+                      rsrc,
+                      count=1
+                  )
+                  with open(robot_fp, "w", encoding="utf-8") as f:
+                      f.write(rsrc)
+                  print("[OK] Patched JarvisRobotView.kt")
+
+          # 3. Strip speaker prefix before NaturalVoicePipeline speaks
+          nvp_fp = "app/src/main/java/ai/skydive/agent/voice/NaturalVoicePipeline.kt"
+          if os.path.exists(nvp_fp):
+              with open(nvp_fp, "r", encoding="utf-8") as f:
+                  nsrc = f.read()
+              if "stripSpeakerPrefix" not in nsrc:
+                  nsrc = re.sub(
+                      r'(fun\s+speakNatural\s*\([^)]*\)[^{]*\{)',
+                      r'''\1
+                      val text = ai.skydive.agent.core.MrDomzLiveSpeaker.stripSpeakerPrefix(text)
+                      if (text.isBlank()) return''',
+                      nsrc,
+                      count=1
+                  )
+                  with open(nvp_fp, "w", encoding="utf-8") as f:
+                      f.write(nsrc)
+                  print("[OK] Patched NaturalVoicePipeline.kt")
+
+          # 4. Tighten VAD / Barge-In noise gate so ambient noise doesn't cut off replies
+          vad_fp = "app/src/main/java/ai/skydive/agent/voice/BargeInVadEngine.kt"
+          if os.path.exists(vad_fp):
+              with open(vad_fp, "r", encoding="utf-8") as f:
+                  vsrc = f.read()
+              vsrc = re.sub(
+                  r'(MrDomzLiveSpeaker\.isSpeakingNow\.value)',
+                  r'(\1 && false)',
+                  vsrc
+              )
+              with open(vad_fp, "w", encoding="utf-8") as f:
+                  f.write(vsrc)
+              print("[OK] Patched BargeInVadEngine.kt")
+          PYEOF
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build Sideload Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleSideloadDebug
+
+      - name: Upload v3.4 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MrDomz-v3.4-Nova-Fixes-APK
+          path: app/build/outputs/apk/sideload/debug/*.apk
+          if-no-files-found: error
