@@ -1,0 +1,34 @@
+name: Scan GeminiLive Voice & Main Robot View
+
+on:
+  push:
+    paths:
+      - '.github/workflows/scan-voice-robot-exact.yml'
+  workflow_dispatch:
+
+jobs:
+  scan-deep:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Inspect GeminiLive, NaturalVoicePipeline & Main Robot
+        run: |
+          echo "=== DEEP SCAN START ==="
+          echo "--- 1. ALL NOVA / ROBOT / JARVIS IMAGES ---"
+          find app/src/main/res app/src/main/assets -type f 2>/dev/null | grep -iE "nova|jarvis|robot|body|avatar|domz" | head -n 40 || true
+
+          echo ""
+          echo "--- 2. MAIN ROBOT IMAGE LOADER (overlay & ui) ---"
+          grep -rn -C 3 -E "R\.drawable\.|BitmapFactory|painterResource|jarvis_.*body|robot|nova" app/src/main/java/ai/skydive/agent/overlay/ app/src/main/java/ai/skydive/agent/ui/ 2>/dev/null | grep -v "MrDomzLiveAvatarTheme.kt" | head -n 60 || true
+
+          echo ""
+          echo "--- 3. GEMINI LIVE VOICE CONFIG ---"
+          grep -rn -C 4 -E "voiceName|prebuiltVoice|speechConfig|Puck|Aoede|Kore|Fenrir|Charon|Zephyr|setup" app/src/main/java/ai/skydive/agent/voice/GeminiLiveWebSocketClient.kt 2>/dev/null | head -n 65 || true
+
+          echo ""
+          echo "--- 4. NATURAL VOICE PIPELINE & VOICE ASSISTANT SPEAK ---"
+          grep -rn -C 3 -E "fun speak|speak\(|Cartesia|LocalNeural|TextToSpeech|GeminiLive|voiceId|voiceName" app/src/main/java/ai/skydive/agent/voice/NaturalVoicePipeline.kt app/src/main/java/ai/skydive/agent/voice/VoiceAssistantEngine.kt 2>/dev/null | head -n 70 || true
+          echo "=== DEEP SCAN END ==="
