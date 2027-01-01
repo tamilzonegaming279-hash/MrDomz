@@ -1,0 +1,1226 @@
+name: MrDomz v4.1 - Live Holo HUD + Siri Under Development
+
+on:
+  push:
+    paths:
+      - '.github/workflows/mrdomz-v4-1-holo-hud-siri-dev.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upgrade-v4-1:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Apply MrDomz v4.1 (Visible Holo HUD + Siri Under Dev)
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib, re, textwrap
+
+          ROOT = pathlib.Path("app/src/main/java/ai/skydive/agent")
+
+          def write_file(path: pathlib.Path, content: str):
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text(textwrap.dedent(content).lstrip("\n"), encoding="utf-8")
+              print(f"[PATCHED] {path}")
+
+          # ------------------------------------------------------------------
+          # 1. Force MrDomzLiveSpeaker.kt to keep Siri/Couple parked in Dev
+          # ------------------------------------------------------------------
+          speaker_path = ROOT / "core/MrDomzLiveSpeaker.kt"
+          if speaker_path.exists():
+              txt = speaker_path.read_text(encoding="utf-8")
+              if 'normalized == "siri" || normalized == "couple"' not in txt:
+                  txt = txt.replace(
+                      'val normalized = mode.trim().lowercase(Locale.US)',
+                      'val rawMode = mode.trim().lowercase(Locale.US)\n'
+                      '        val normalized = if (rawMode == "siri" || rawMode == "couple") "domz" else rawMode',
+                      1
+                  )
+                  speaker_path.write_text(txt, encoding="utf-8")
+                  print(f"[PATCHED] {speaker_path} (Siri/Couple parked -> domz)")
+
+          # ------------------------------------------------------------------
+          # 2. Upgrade MrDomzLiveAvatarTheme.kt with Visible Matrix Holo HUD
+          #    + Siri/Couple Under Development Lock
+          # ------------------------------------------------------------------
+          avatar_theme_kt = r'''
+          package ai.skydive.agent.ui
+
+          import android.widget.Toast
+          import androidx.compose.animation.AnimatedVisibility
+          import androidx.compose.animation.animateColorAsState
+          import androidx.compose.animation.core.FastOutSlowInEasing
+          import androidx.compose.animation.core.LinearEasing
+          import androidx.compose.animation.core.RepeatMode
+          import androidx.compose.animation.core.animateFloat
+          import androidx.compose.animation.core.infiniteRepeatable
+          import androidx.compose.animation.core.rememberInfiniteTransition
+          import androidx.compose.animation.core.tween
+          import androidx.compose.foundation.BorderStroke
+          import androidx.compose.foundation.Canvas
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.border
+          import androidx.compose.foundation.clickable
+          import androidx.compose.foundation.gestures.detectDragGestures
+          import androidx.compose.foundation.layout.Arrangement
+          import androidx.compose.foundation.layout.Box
+          import androidx.compose.foundation.layout.Column
+          import androidx.compose.foundation.layout.Row
+          import androidx.compose.foundation.layout.Spacer
+          import androidx.compose.foundation.layout.fillMaxSize
+          import androidx.compose.foundation.layout.height
+          import androidx.compose.foundation.layout.navigationBarsPadding
+          import androidx.compose.foundation.layout.offset
+          import androidx.compose.foundation.layout.padding
+          import androidx.compose.foundation.layout.size
+          import androidx.compose.foundation.layout.statusBarsPadding
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.rounded.Lock
+          import androidx.compose.material3.ColorScheme
+          import androidx.compose.material3.Icon
+          import androidx.compose.material3.Surface
+          import androidx.compose.material3.Text
+          import androidx.compose.runtime.Composable
+          import androidx.compose.runtime.LaunchedEffect
+          import androidx.compose.runtime.collectAsState
+          import androidx.compose.runtime.getValue
+          import androidx.compose.runtime.mutableFloatStateOf
+          import androidx.compose.runtime.mutableStateOf
+          import androidx.compose.runtime.remember
+          import androidx.compose.runtime.setValue
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.geometry.CornerRadius
+          import androidx.compose.ui.geometry.Offset
+          import androidx.compose.ui.geometry.Size
+          import androidx.compose.ui.graphics.Brush
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.Path
+          import androidx.compose.ui.graphics.StrokeCap
+          import androidx.compose.ui.graphics.drawscope.Stroke
+          import androidx.compose.ui.input.pointer.pointerInput
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.font.FontFamily
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.IntOffset
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import ai.skydive.agent.core.ActivePersona
+          import ai.skydive.agent.core.AgentPrefs
+          import ai.skydive.agent.core.JarvisIdentity
+          import ai.skydive.agent.core.MrDomzBrandConfig
+          import ai.skydive.agent.core.MrDomzLiveSpeaker
+          import ai.skydive.agent.service.McpState
+          import ai.skydive.agent.service.VoiceOrbState
+          import kotlin.math.roundToInt
+
+          object MrDomzThemeAdapter {
+              @Composable
+              fun adaptColorScheme(base: ColorScheme): ColorScheme {
+                  val persona by MrDomzLiveSpeaker.currentPersona.collectAsState()
+                  val isBoss = persona == ActivePersona.BOSS
+
+                  val targetPrimary = if (isBoss) Color(0xFF94A3B8) else base.primary
+                  val targetSecondary = if (isBoss) Color(0xFF64748B) else base.secondary
+                  val targetTertiary = if (isBoss) Color(0xFF475569) else base.tertiary
+                  val targetBackground = if (isBoss) Color(0xFF090B0E) else base.background
+                  val targetSurface = if (isBoss) Color(0xFF101318) else base.surface
+
+                  val animPrimary by animateColorAsState(targetPrimary, tween(360), label = "mrdomz_primary")
+                  val animSecondary by animateColorAsState(targetSecondary, tween(360), label = "mrdomz_secondary")
+                  val animTertiary by animateColorAsState(targetTertiary, tween(360), label = "mrdomz_tertiary")
+                  val animBackground by animateColorAsState(targetBackground, tween(360), label = "mrdomz_bg")
+                  val animSurface by animateColorAsState(targetSurface, tween(360), label = "mrdomz_surface")
+
+                  return base.copy(
+                      primary = animPrimary,
+                      secondary = animSecondary,
+                      tertiary = animTertiary,
+                      background = animBackground,
+                      surface = animSurface,
+                      outline = animPrimary.copy(alpha = 0.72f),
+                      primaryContainer = animPrimary.copy(alpha = 0.20f)
+                  )
+              }
+          }
+
+          @Composable
+          fun MrDomzLiveStageHost(content: @Composable () -> Unit) {
+              val context = LocalContext.current
+              LaunchedEffect(Unit) {
+                  val saved = JarvisIdentity.activeMode(context).trim().lowercase()
+                  if (saved == "siri" || saved == "couple") {
+                      JarvisIdentity.setMode(context, "domz")
+                  }
+                  MrDomzLiveSpeaker.syncFromContext(context)
+              }
+
+              val persona by MrDomzLiveSpeaker.currentPersona.collectAsState()
+              val activeMode by MrDomzLiveSpeaker.activeMode.collectAsState()
+              val isSpeakingSpeaker by MrDomzLiveSpeaker.isSpeakingNow.collectAsState()
+              val orbState by McpState.orbState.collectAsState()
+              val micRms by McpState.micRmsDb.collectAsState()
+              val speakAmp by McpState.speakAmplitude.collectAsState()
+              val prefsRev by McpState.prefsRevision.collectAsState()
+
+              val holoEnabled = remember(prefsRev) { AgentPrefs.isAutoHoloHudEnabled(context) }
+              val activeVoice = remember(prefsRev) { AgentPrefs.getGeminiVoiceName(context) }
+              val activeGate = remember(prefsRev) { AgentPrefs.getMicNoiseGateLevel(context) }
+
+              val isBoss = persona == ActivePersona.BOSS || activeMode == "boss"
+              val isLiveActive = isSpeakingSpeaker || orbState == VoiceOrbState.LISTENING ||
+                  orbState == VoiceOrbState.SPEAKING || orbState == VoiceOrbState.THINKING
+
+              val holoGreen = Color(0xFF39FF14)
+              val holoCyan = Color(0xFF00F0FF)
+              val auraColor by animateColorAsState(
+                  targetValue = when {
+                      isBoss -> Color(0xFF64748B)
+                      orbState == VoiceOrbState.LISTENING -> holoCyan
+                      orbState == VoiceOrbState.THINKING -> Color(0xFFFFB000)
+                      else -> holoGreen
+                  },
+                  animationSpec = tween(320),
+                  label = "stage_aura"
+              )
+
+              val infinite = rememberInfiniteTransition(label = "holo_stage")
+              val pulse by infinite.animateFloat(
+                  initialValue = 0.42f,
+                  targetValue = if (isLiveActive) 1.0f else 0.72f,
+                  animationSpec = infiniteRepeatable(
+                      animation = tween(if (isLiveActive) 560 else 1800, easing = FastOutSlowInEasing),
+                      repeatMode = RepeatMode.Reverse
+                  ),
+                  label = "holo_pulse"
+              )
+              val scanY by infinite.animateFloat(
+                  initialValue = 0f,
+                  targetValue = 1f,
+                  animationSpec = infiniteRepeatable(
+                      animation = tween(4200, easing = LinearEasing),
+                      repeatMode = RepeatMode.Restart
+                  ),
+                  label = "holo_scan"
+              )
+
+              var expanded by remember { mutableStateOf(false) }
+              var minimized by remember { mutableStateOf(false) }
+              var offsetX by remember { mutableFloatStateOf(0f) }
+              var offsetY by remember { mutableFloatStateOf(0f) }
+
+              val liveEnergy = maxOf(micRms, speakAmp).coerceIn(0f, 1f)
+              val liveSubtitle = MrDomzBrandConfig.resolveLiveSubtitle(
+                  orbStateName = orbState.name,
+                  personaName = "DOMZ",
+                  coupleMode = false
+              )
+
+              Box(modifier = Modifier.fillMaxSize()) {
+                  content()
+
+                  // ---------------------------------------------------------------
+                  // VISIBLE MATRIX CYBER-HOLO HUD FRAME (100% Touch Pass-Through)
+                  // ---------------------------------------------------------------
+                  if (holoEnabled && !isBoss) {
+                      Canvas(modifier = Modifier.fillMaxSize()) {
+                          val w = size.width
+                          val h = size.height
+                          val inset = 14.dp.toPx()
+                          val cornerLen = 28.dp.toPx()
+                          val bracketStroke = (if (isLiveActive) 2.6.dp else 1.8.dp).toPx()
+
+                          // 1. Subtle Cyber-Holo top & bottom vignette glow
+                          drawRect(
+                              brush = Brush.verticalGradient(
+                                  colors = listOf(
+                                      auraColor.copy(alpha = 0.14f * pulse),
+                                      Color.Transparent,
+                                      Color.Transparent,
+                                      holoCyan.copy(alpha = 0.10f * pulse)
+                                  )
+                              )
+                          )
+
+                          // 2. Animated holographic laser scan beam
+                          val beamY = h * scanY
+                          drawLine(
+                              brush = Brush.horizontalGradient(
+                                  colors = listOf(
+                                      Color.Transparent,
+                                      auraColor.copy(alpha = 0.34f),
+                                      holoCyan.copy(alpha = 0.48f),
+                                      auraColor.copy(alpha = 0.34f),
+                                      Color.Transparent
+                                  )
+                              ),
+                              start = Offset(inset, beamY),
+                              end = Offset(w - inset, beamY),
+                              strokeWidth = 2.dp.toPx()
+                          )
+
+                          // 3. Outer thin holo perimeter
+                          drawRect(
+                              color = auraColor.copy(alpha = 0.24f * pulse),
+                              topLeft = Offset(inset, inset),
+                              size = Size(w - inset * 2f, h - inset * 2f),
+                              style = Stroke(width = 1.dp.toPx())
+                          )
+
+                          // 4. Four glowing Iron-Man / Matrix HUD corner L-brackets
+                          val bColor = auraColor.copy(alpha = 0.90f * pulse)
+                          // Top-Left
+                          drawLine(bColor, Offset(inset, inset), Offset(inset + cornerLen, inset), bracketStroke, StrokeCap.Square)
+                          drawLine(bColor, Offset(inset, inset), Offset(inset, inset + cornerLen), bracketStroke, StrokeCap.Square)
+                          // Top-Right
+                          drawLine(bColor, Offset(w - inset, inset), Offset(w - inset - cornerLen, inset), bracketStroke, StrokeCap.Square)
+                          drawLine(bColor, Offset(w - inset, inset), Offset(w - inset, inset + cornerLen), bracketStroke, StrokeCap.Square)
+                          // Bottom-Left
+                          drawLine(bColor, Offset(inset, h - inset), Offset(inset + cornerLen, h - inset), bracketStroke, StrokeCap.Square)
+                          drawLine(bColor, Offset(inset, h - inset), Offset(inset, h - inset - cornerLen), bracketStroke, StrokeCap.Square)
+                          // Bottom-Right
+                          drawLine(bColor, Offset(w - inset, h - inset), Offset(w - inset - cornerLen, h - inset), bracketStroke, StrokeCap.Square)
+                          drawLine(bColor, Offset(w - inset, h - inset), Offset(w - inset, h - inset - cornerLen), bracketStroke, StrokeCap.Square)
+
+                          // 5. Side HUD telemetry ticks (left & right vertical rails)
+                          val railStartY = h * 0.34f
+                          val tickGap = 11.dp.toPx()
+                          for (i in 0 until 8) {
+                              val ty = railStartY + i * tickGap
+                              val activeTick = (i / 8f) <= (0.25f + liveEnergy * 0.75f)
+                              val tLen = if (activeTick) 9.dp.toPx() else 4.dp.toPx()
+                              val tColor = if (activeTick) holoCyan.copy(alpha = 0.70f * pulse) else auraColor.copy(alpha = 0.25f)
+                              drawLine(tColor, Offset(inset, ty), Offset(inset + tLen, ty), 1.6.dp.toPx())
+                              drawLine(tColor, Offset(w - inset, ty), Offset(w - inset - tLen, ty), 1.6.dp.toPx())
+                          }
+                      }
+
+                      // Top-Center Slim Holo Telemetry Strip (touch-transparent except quick tap)
+                      Surface(
+                          shape = RoundedCornerShape(99.dp),
+                          color = Color(0xCC030B06),
+                          border = BorderStroke(1.dp, auraColor.copy(alpha = 0.65f)),
+                          modifier = Modifier
+                              .align(Alignment.TopCenter)
+                              .statusBarsPadding()
+                              .padding(top = 4.dp)
+                      ) {
+                          Row(
+                              verticalAlignment = Alignment.CenterVertically,
+                              horizontalArrangement = Arrangement.spacedBy(7.dp),
+                              modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                          ) {
+                              Box(
+                                  modifier = Modifier
+                                      .size(7.dp)
+                                      .background(auraColor.copy(alpha = pulse), CircleShape)
+                              )
+                              Text(
+                                  text = liveSubtitle,
+                                  color = auraColor,
+                                  fontFamily = FontFamily.Monospace,
+                                  fontSize = 10.sp,
+                                  fontWeight = FontWeight.Bold,
+                                  letterSpacing = 1.sp
+                              )
+                              Text(
+                                  text = "· ${activeVoice.uppercase()} · ${activeGate.label.uppercase()}",
+                                  color = holoCyan.copy(alpha = 0.88f),
+                                  fontFamily = FontFamily.Monospace,
+                                  fontSize = 9.sp,
+                                  fontWeight = FontWeight.Medium
+                              )
+                          }
+                      }
+
+                      // Bottom-Left tiny HUD watermark
+                      Text(
+                          text = "HOLO // ${MrDomzBrandConfig.BRAND_NAME.uppercase()}",
+                          color = auraColor.copy(alpha = 0.48f),
+                          fontFamily = FontFamily.Monospace,
+                          fontSize = 8.sp,
+                          letterSpacing = 1.2.sp,
+                          modifier = Modifier
+                              .align(Alignment.BottomStart)
+                              .navigationBarsPadding()
+                              .padding(start = 18.dp, bottom = 6.dp)
+                      )
+                  }
+
+                  // ---------------------------------------------------------------
+                  // DRAGGABLE MRDOMZ AVATAR & HOLO QUICK CONTROL DRAWER
+                  // ---------------------------------------------------------------
+                  Column(
+                      horizontalAlignment = Alignment.End,
+                      modifier = Modifier
+                          .align(Alignment.TopEnd)
+                          .statusBarsPadding()
+                          .padding(top = 52.dp, end = 12.dp)
+                          .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
+                          .pointerInput(Unit) {
+                              detectDragGestures { change, dragAmount ->
+                                  change.consume()
+                                  offsetX += dragAmount.x
+                                  offsetY += dragAmount.y
+                              }
+                          }
+                  ) {
+                      if (minimized || isBoss) {
+                          Surface(
+                              shape = CircleShape,
+                              color = Color(0xDD060A08),
+                              border = BorderStroke(
+                                  1.5.dp,
+                                  if (isBoss) Color(0xFF64748B) else auraColor.copy(alpha = 0.85f)
+                              ),
+                              modifier = Modifier
+                                  .size(34.dp)
+                                  .clickable {
+                                      minimized = false
+                                      expanded = true
+                                  }
+                          ) {
+                              Box(contentAlignment = Alignment.Center) {
+                                  Text(
+                                      text = if (isBoss) "B" else "D",
+                                      color = if (isBoss) Color(0xFF94A3B8) else auraColor,
+                                      fontSize = 12.sp,
+                                      fontWeight = FontWeight.ExtraBold
+                                  )
+                              }
+                          }
+                      } else {
+                          Surface(
+                              shape = CircleShape,
+                              color = Color(0xF0030A05),
+                              border = BorderStroke(
+                                  width = if (isLiveActive) 2.2.dp else 1.5.dp,
+                                  color = auraColor.copy(alpha = 0.92f)
+                              ),
+                              shadowElevation = 10.dp,
+                              modifier = Modifier
+                                  .size(62.dp)
+                                  .clickable { expanded = !expanded }
+                          ) {
+                              Box(
+                                  contentAlignment = Alignment.Center,
+                                  modifier = Modifier.fillMaxSize()
+                              ) {
+                                  DomzMatrixRobotAvatar(
+                                      isSpeaking = isLiveActive,
+                                      modifier = Modifier.size(54.dp)
+                                  )
+                              }
+                          }
+
+                          Spacer(modifier = Modifier.height(4.dp))
+
+                          Surface(
+                              shape = RoundedCornerShape(99.dp),
+                              color = Color(0xE6050807),
+                              border = BorderStroke(1.dp, auraColor.copy(alpha = 0.70f)),
+                              modifier = Modifier.clickable { expanded = !expanded }
+                          ) {
+                              Text(
+                                  text = if (holoEnabled) "MRDOMZ HOLO" else "MRDOMZ",
+                                  color = auraColor,
+                                  fontFamily = FontFamily.Monospace,
+                                  fontSize = 8.5.sp,
+                                  fontWeight = FontWeight.ExtraBold,
+                                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                              )
+                          }
+                      }
+
+                      AnimatedVisibility(visible = expanded) {
+                          Surface(
+                              shape = RoundedCornerShape(16.dp),
+                              color = Color(0xF5070B09),
+                              border = BorderStroke(1.2.dp, auraColor.copy(alpha = 0.78f)),
+                              shadowElevation = 14.dp,
+                              modifier = Modifier.padding(top = 6.dp)
+                          ) {
+                              Column(
+                                  modifier = Modifier.padding(10.dp),
+                                  horizontalAlignment = Alignment.End,
+                                  verticalArrangement = Arrangement.spacedBy(7.dp)
+                              ) {
+                                  Row(
+                                      horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                      verticalAlignment = Alignment.CenterVertically
+                                  ) {
+                                      SquadModeChip(
+                                          label = "DOMZ",
+                                          selected = !isBoss,
+                                          accent = holoGreen
+                                      ) {
+                                          JarvisIdentity.setMode(context, "domz")
+                                          expanded = false
+                                      }
+                                      SquadModeChip(
+                                          label = "BOSS",
+                                          selected = isBoss,
+                                          accent = Color(0xFF94A3B8)
+                                      ) {
+                                          JarvisIdentity.setMode(context, "boss")
+                                          expanded = false
+                                      }
+                                      UnderDevChip(label = "SIRI") {
+                                          Toast.makeText(
+                                              context,
+                                              "Siri Mode is Under Development — Coming Soon!",
+                                              Toast.LENGTH_SHORT
+                                          ).show()
+                                      }
+                                      UnderDevChip(label = "COUPLE") {
+                                          Toast.makeText(
+                                              context,
+                                              "Couple Mode is Under Development — Coming Soon!",
+                                              Toast.LENGTH_SHORT
+                                          ).show()
+                                      }
+                                  }
+
+                                  Row(
+                                      verticalAlignment = Alignment.CenterVertically,
+                                      horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                  ) {
+                                      Box(
+                                          modifier = Modifier
+                                              .clip(RoundedCornerShape(8.dp))
+                                              .background(
+                                                  if (holoEnabled) holoCyan.copy(alpha = 0.22f)
+                                                  else Color(0xFF151C22)
+                                              )
+                                              .border(
+                                                  1.dp,
+                                                  if (holoEnabled) holoCyan else Color(0xFF2D3842),
+                                                  RoundedCornerShape(8.dp)
+                                              )
+                                              .clickable {
+                                                  AgentPrefs.setAutoHoloHudEnabled(context, !holoEnabled)
+                                                  McpState.notifyPrefsUpdated()
+                                              }
+                                              .padding(horizontal = 8.dp, vertical = 3.dp)
+                                      ) {
+                                          Text(
+                                              text = if (holoEnabled) "HOLO: ON" else "HOLO: OFF",
+                                              color = if (holoEnabled) holoCyan else Color(0xFF94A3B8),
+                                              fontFamily = FontFamily.Monospace,
+                                              fontSize = 9.5.sp,
+                                              fontWeight = FontWeight.Bold
+                                          )
+                                      }
+
+                                      Text(
+                                          text = "HIDE",
+                                          color = Color(0xFF94A3B8),
+                                          fontSize = 10.sp,
+                                          fontWeight = FontWeight.Bold,
+                                          modifier = Modifier
+                                              .clip(RoundedCornerShape(6.dp))
+                                              .background(Color(0xFF1E293B))
+                                              .clickable {
+                                                  minimized = true
+                                                  expanded = false
+                                              }
+                                              .padding(horizontal = 7.dp, vertical = 3.dp)
+                                      )
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          private fun SquadModeChip(
+              label: String,
+              selected: Boolean,
+              accent: Color,
+              onClick: () -> Unit
+          ) {
+              Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier
+                      .clip(RoundedCornerShape(10.dp))
+                      .background(if (selected) accent.copy(alpha = 0.25f) else Color(0xFF11161A))
+                      .border(
+                          width = 1.dp,
+                          color = if (selected) accent else Color(0xFF28323B),
+                          shape = RoundedCornerShape(10.dp)
+                      )
+                      .clickable(onClick = onClick)
+                      .padding(horizontal = 8.dp, vertical = 5.dp)
+              ) {
+                  Text(
+                      text = label,
+                      color = if (selected) accent else Color(0xFF94A3B8),
+                      fontSize = 10.sp,
+                      fontWeight = FontWeight.ExtraBold
+                  )
+              }
+          }
+
+          @Composable
+          private fun UnderDevChip(
+              label: String,
+              onClick: () -> Unit
+          ) {
+              Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(3.dp),
+                  modifier = Modifier
+                      .clip(RoundedCornerShape(10.dp))
+                      .background(Color(0xFF18141E))
+                      .border(
+                          width = 1.dp,
+                          color = Color(0xFFFFB000).copy(alpha = 0.55f),
+                          shape = RoundedCornerShape(10.dp)
+                      )
+                      .clickable(onClick = onClick)
+                      .padding(horizontal = 7.dp, vertical = 5.dp)
+              ) {
+                  Icon(
+                      imageVector = Icons.Rounded.Lock,
+                      contentDescription = "Under Development",
+                      tint = Color(0xFFFFB000),
+                      modifier = Modifier.size(10.dp)
+                  )
+                  Text(
+                      text = "$label · DEV",
+                      color = Color(0xFFFFD166),
+                      fontSize = 9.sp,
+                      fontWeight = FontWeight.Bold
+                  )
+              }
+          }
+
+          @Composable
+          fun DomzMatrixRobotAvatar(
+              isSpeaking: Boolean,
+              modifier: Modifier = Modifier
+          ) {
+              val inf = rememberInfiniteTransition(label = "domz_anim")
+              val bob by inf.animateFloat(
+                  initialValue = -2.5f,
+                  targetValue = 2.5f,
+                  animationSpec = infiniteRepeatable(
+                      animation = tween(1400, easing = FastOutSlowInEasing),
+                      repeatMode = RepeatMode.Reverse
+                  ),
+                  label = "domz_bob"
+              )
+              val talkPulse by inf.animateFloat(
+                  initialValue = 0.6f,
+                  targetValue = 1.35f,
+                  animationSpec = infiniteRepeatable(
+                      animation = tween(280),
+                      repeatMode = RepeatMode.Reverse
+                  ),
+                  label = "domz_talk"
+              )
+
+              Canvas(modifier = modifier) {
+                  val w = size.width
+                  val h = size.height
+                  val dy = bob
+                  val neon = Color(0xFF39FF14)
+
+                  drawCircle(
+                      brush = Brush.radialGradient(
+                          colors = listOf(neon.copy(alpha = if (isSpeaking) 0.35f else 0.16f), Color.Transparent),
+                          center = Offset(w * 0.5f, h * 0.45f),
+                          radius = w * 0.52f
+                      ),
+                      radius = w * 0.52f,
+                      center = Offset(w * 0.5f, h * 0.45f)
+                  )
+
+                  drawOval(
+                      color = neon.copy(alpha = 0.9f),
+                      topLeft = Offset(w * 0.32f, h * 0.85f),
+                      size = Size(w * 0.36f, h * 0.08f),
+                      style = Stroke(width = 3.2f)
+                  )
+
+                  val leftHorn = Path().apply {
+                      moveTo(w * 0.24f, h * 0.27f + dy)
+                      lineTo(w * 0.20f, h * 0.09f + dy)
+                      lineTo(w * 0.31f, h * 0.22f + dy)
+                      close()
+                  }
+                  val rightHorn = Path().apply {
+                      moveTo(w * 0.76f, h * 0.27f + dy)
+                      lineTo(w * 0.80f, h * 0.09f + dy)
+                      lineTo(w * 0.69f, h * 0.22f + dy)
+                      close()
+                  }
+                  drawPath(leftHorn, color = Color(0xFFE8FFF0))
+                  drawPath(rightHorn, color = Color(0xFFE8FFF0))
+
+                  drawRoundRect(
+                      color = Color(0xFFE6F4EC),
+                      topLeft = Offset(w * 0.31f, h * 0.60f + dy),
+                      size = Size(w * 0.38f, h * 0.19f),
+                      cornerRadius = CornerRadius(12f, 12f)
+                  )
+                  drawCircle(
+                      color = neon,
+                      radius = w * 0.055f,
+                      center = Offset(w * 0.50f, h * 0.695f + dy)
+                  )
+
+                  drawRoundRect(
+                      color = Color(0xFF141D26),
+                      topLeft = Offset(w * 0.20f, h * 0.20f + dy),
+                      size = Size(w * 0.60f, h * 0.39f),
+                      cornerRadius = CornerRadius(18f, 18f)
+                  )
+                  drawRoundRect(
+                      color = Color(0xFF020504),
+                      topLeft = Offset(w * 0.25f, h * 0.25f + dy),
+                      size = Size(w * 0.50f, h * 0.29f),
+                      cornerRadius = CornerRadius(13f, 13f)
+                  )
+                  drawRoundRect(
+                      color = Color(0xFFE2FBE9),
+                      topLeft = Offset(w * 0.25f, h * 0.25f + dy),
+                      size = Size(w * 0.50f, h * 0.29f),
+                      cornerRadius = CornerRadius(13f, 13f),
+                      style = Stroke(width = 2.4f)
+                  )
+
+                  drawOval(
+                      color = neon,
+                      topLeft = Offset(w * 0.34f, h * 0.34f + dy),
+                      size = Size(w * 0.11f, h * 0.068f)
+                  )
+                  drawOval(
+                      color = neon,
+                      topLeft = Offset(w * 0.55f, h * 0.34f + dy),
+                      size = Size(w * 0.11f, h * 0.068f)
+                  )
+
+                  val mouthH = if (isSpeaking) h * 0.065f * talkPulse else h * 0.045f
+                  drawArc(
+                      color = neon,
+                      startAngle = 15f,
+                      sweepAngle = 150f,
+                      useCenter = false,
+                      topLeft = Offset(w * 0.43f, h * 0.415f + dy),
+                      size = Size(w * 0.14f, mouthH),
+                      style = Stroke(width = 3.2f, cap = StrokeCap.Round)
+                  )
+              }
+          }
+
+          @Composable
+          fun SiriCyberCatAvatar(
+              isSpeaking: Boolean,
+              isRoasting: Boolean,
+              modifier: Modifier = Modifier
+          ) {
+              DomzMatrixRobotAvatar(isSpeaking = isSpeaking, modifier = modifier)
+          }
+          '''
+          write_file(ROOT / "ui/MrDomzLiveAvatarTheme.kt", avatar_theme_kt)
+
+          # ------------------------------------------------------------------
+          # 3. Upgrade SettingsDirectory.kt (Holo HUD Switch + Siri Under Dev)
+          # ------------------------------------------------------------------
+          settings_dir_kt = r'''
+          package ai.skydive.agent.ui
+
+          import androidx.compose.foundation.*
+          import androidx.compose.foundation.text.KeyboardActions
+          import androidx.compose.foundation.text.KeyboardOptions
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.text.input.ImeAction
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.platform.LocalFocusManager
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.rounded.*
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.graphics.vector.ImageVector
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import ai.skydive.agent.core.AgentPrefs
+          import ai.skydive.agent.core.MicNoiseGateLevel
+          import ai.skydive.agent.core.MrDomzBrandConfig
+          import ai.skydive.agent.service.McpState
+
+          internal enum class PrefPage(val group:String, val title:String, val hint:String, val icon:ImageVector, val tags:String="") {
+              GUIDE("Help","Quick guide","Try a voice command or check access.",Icons.Rounded.HelpOutline,"reels auto scroll notifications phone screen messages permissions"),
+              MCP("Connections","AntiGem MCP","Let AntiGem help with research, coding and images.",Icons.Rounded.Devices,"pc mac computer listener server port connect pairing laptop"),
+              AI("Voice & AI","Online AI","Connect your API key and choose a voice.",Icons.Rounded.AutoAwesome,"api key google studio groq openrouter"),
+              OFFLINE("Voice & AI","On-device AI","Download a model for offline conversations.",Icons.Rounded.CloudDownload,"qwen gemma speed cpu gpu ollama"),
+              PHONE("Phone & privacy","Phone controls","Choose what MrDomz can tap, read or do in other apps.",Icons.Rounded.TouchApp,"automation studio whatsapp messages notifications reply reels scroll ads routines macros floating visual robot"),
+              ACCESS("Phone & privacy","Permissions",if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) "Screen Control, Overlay, Microphone & Notifications." else "Microphone & Notifications.",Icons.Rounded.Lock,"microphone accessibility screen control notifications overlay privacy permissions update स्क्रीन अनुमति"),
+              TASKS("Personal","History","Review recent requests and phone actions.",Icons.Rounded.History,"logs history pause actions"),
+              VOICE("Voice & AI","Voice","Choose how MrDomz sounds and speaks.",Icons.Rounded.Mic,"hindi english deepx jarvis robot friendly noise gate mic shield holo domz"),
+              PROFILE("Personalize","About you","Tell MrDomz what to call you and how you prefer answers.",Icons.Rounded.Person,"name instructions profile"),
+              MEMORY("Personalize","Memory","Review saved details or turn off memory and chat history.",Icons.Rounded.Psychology,"remember forget delete"),
+              LOOK("Personalize","Appearance","Change the theme, colors and font.",Icons.Rounded.Palette,"light dark mode colour holo hud"),
+              LOCAL("More","Custom voice server","Optional. Use your own speech server instead of a hosted voice.",Icons.Rounded.Dns,"kokoro piper tts chatterbox"),
+              CONTACT("Personal","Contacts","Save important numbers and find creator channels.",Icons.Rounded.Forum,"youtube whatsapp deep x DravenFr follow subscribe mom family contact call")
+              ;
+          }
+
+          internal fun mcpLabel(running:Boolean, listening:Boolean, paired:Boolean, error:String?) = when {
+              !running && !error.isNullOrBlank() -> "Couldn’t start"
+              !running -> "Off"
+              listening -> "Listening"
+              paired -> "Listener idle"
+              else -> "Waiting for AntiGem"
+          }
+
+          internal fun searchWords(q:String) = q.lowercase().replace(Regex("""[^\p{L}\p{M}\p{N}]+""")," ").trim()
+              .replace("anti gem","antigem").replace("whats app","whatsapp")
+              .replace("वाट्सऐप","whatsapp").replace("व्हाट्सएप","whatsapp").replace("व्हाट्सऐप","whatsapp")
+              .replace("आवाज","voice").replace("ऑफलाइन","offline").replace("replies","reply")
+
+          internal val mainPages = listOf(
+              PrefPage.ACCESS,
+              PrefPage.PHONE,
+              PrefPage.VOICE,
+              PrefPage.AI,
+              PrefPage.OFFLINE,
+              PrefPage.LOCAL,
+              PrefPage.PROFILE,
+              PrefPage.MEMORY,
+              PrefPage.LOOK,
+              PrefPage.CONTACT,
+              PrefPage.TASKS,
+              PrefPage.MCP,
+              PrefPage.GUIDE
+          )
+
+          internal fun searchPages(input:String):List<PrefPage> {
+              val q=searchWords(input)
+              if(q.isEmpty()) return mainPages
+              return mainPages.filter { p ->
+                  val haystack=searchWords("${p.title} ${p.tags} ${p.hint} ${p.group}")
+                  q.split(' ').all { it in haystack }
+              }.sortedWith(
+                  compareBy<PrefPage> { p ->
+                      val title = searchWords(p.title)
+                      when {
+                          title.startsWith(q) -> 0
+                          q in title -> 1
+                          q in p.tags -> 2
+                          else -> 3
+                      }
+                  }.thenBy { p ->
+                      val idx = searchWords(p.tags).indexOf(q)
+                      if (idx < 0) Int.MAX_VALUE else idx
+                  }
+              )
+          }
+
+          @Composable
+          internal fun MrDomzAudioControlCard() {
+              val context = LocalContext.current
+              val colors = MaterialTheme.colorScheme
+              var selectedDomzVoice by remember { mutableStateOf(AgentPrefs.getGeminiVoiceName(context)) }
+              var selectedGate by remember { mutableStateOf(AgentPrefs.getMicNoiseGateLevel(context)) }
+              var holoHudOn by remember { mutableStateOf(AgentPrefs.isAutoHoloHudEnabled(context)) }
+
+              val matrixGreen = Color(0xFF39FF14)
+              val holoCyan = Color(0xFF00F0FF)
+              val devAmber = Color(0xFFFFB000)
+
+              Surface(
+                  shape = RoundedCornerShape(20.dp),
+                  color = colors.surfaceContainerLow,
+                  border = BorderStroke(1.2.dp, matrixGreen.copy(alpha = 0.55f)),
+                  modifier = Modifier.fillMaxWidth()
+              ) {
+                  Column(
+                      modifier = Modifier.padding(16.dp),
+                      verticalArrangement = Arrangement.spacedBy(12.dp)
+                  ) {
+                      Row(
+                          modifier = Modifier.fillMaxWidth(),
+                          verticalAlignment = Alignment.CenterVertically,
+                          horizontalArrangement = Arrangement.SpaceBetween
+                      ) {
+                          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                              Text(
+                                  text = "${MrDomzBrandConfig.APP_NAME.uppercase()} HOLO & AUDIO CORE",
+                                  style = MaterialTheme.typography.titleSmall,
+                                  fontWeight = FontWeight.Bold,
+                                  color = matrixGreen
+                              )
+                              Text(
+                                  text = MrDomzBrandConfig.HUD_SUBTITLE,
+                                  style = MaterialTheme.typography.labelSmall,
+                                  letterSpacing = 1.1.sp,
+                                  color = colors.onSurfaceVariant
+                              )
+                          }
+                          OutlinedButton(
+                              onClick = {
+                                  McpState.speakOnly("MrDomz voice check complete. Neural core by DravenFr is online.")
+                              },
+                              contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                              border = BorderStroke(1.dp, matrixGreen.copy(alpha = 0.65f))
+                          ) {
+                              Icon(Icons.Rounded.VolumeUp, null, Modifier.size(16.dp), tint = matrixGreen)
+                              Spacer(Modifier.width(6.dp))
+                              Text("Test", style = MaterialTheme.typography.labelMedium, color = matrixGreen)
+                          }
+                      }
+
+                      // Live Matrix Cyber-Holo HUD Toggle
+                      Row(
+                          modifier = Modifier.fillMaxWidth(),
+                          verticalAlignment = Alignment.CenterVertically,
+                          horizontalArrangement = Arrangement.SpaceBetween
+                      ) {
+                          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                              Text(
+                                  text = "Live Cyber-Holo HUD",
+                                  style = MaterialTheme.typography.labelLarge,
+                                  color = holoCyan
+                              )
+                              Text(
+                                  text = "Glowing HUD brackets, scanlines & top telemetry bar",
+                                  style = MaterialTheme.typography.bodySmall,
+                                  color = colors.onSurfaceVariant
+                              )
+                          }
+                          Switch(
+                              checked = holoHudOn,
+                              onCheckedChange = { enabled ->
+                                  holoHudOn = enabled
+                                  AgentPrefs.setAutoHoloHudEnabled(context, enabled)
+                                  McpState.notifyPrefsUpdated()
+                              }
+                          )
+                      }
+
+                      HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.35f))
+
+                      // Domz Active Voice Picker
+                      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                          Text(
+                              text = "MrDomz Active Voice ($selectedDomzVoice)",
+                              style = MaterialTheme.typography.labelLarge,
+                              color = colors.onSurface
+                          )
+                          Row(
+                              modifier = Modifier
+                                  .fillMaxWidth()
+                                  .horizontalScroll(rememberScrollState()),
+                              horizontalArrangement = Arrangement.spacedBy(8.dp)
+                          ) {
+                              MrDomzBrandConfig.DOMZ_GEMINI_VOICES.forEach { voice ->
+                                  val active = voice.equals(selectedDomzVoice, ignoreCase = true)
+                                  Surface(
+                                      onClick = {
+                                          selectedDomzVoice = voice
+                                          AgentPrefs.setGeminiVoiceName(context, voice)
+                                          AgentPrefs.setSettingsVoiceOverrideEnabled(context, true)
+                                          McpState.notifyPrefsUpdated()
+                                      },
+                                      shape = CircleShape,
+                                      color = if (active) matrixGreen.copy(alpha = 0.22f) else colors.surfaceContainerHigh,
+                                      border = BorderStroke(
+                                          1.dp,
+                                          if (active) matrixGreen else colors.outlineVariant.copy(alpha = 0.5f)
+                                      )
+                                  ) {
+                                      Text(
+                                          text = voice,
+                                          modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                          style = MaterialTheme.typography.labelMedium,
+                                          fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                          color = if (active) matrixGreen else colors.onSurface
+                                      )
+                                  }
+                              }
+                          }
+                      }
+
+                      HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.35f))
+
+                      // Mic Noise Shield
+                      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                          Row(
+                              verticalAlignment = Alignment.CenterVertically,
+                              horizontalArrangement = Arrangement.spacedBy(6.dp)
+                          ) {
+                              Icon(Icons.Rounded.GraphicEq, null, Modifier.size(16.dp), tint = matrixGreen)
+                              Text(
+                                  text = "Mic Noise Shield · ${selectedGate.label}",
+                                  style = MaterialTheme.typography.labelLarge,
+                                  color = colors.onSurface
+                              )
+                          }
+                          Row(
+                              modifier = Modifier.fillMaxWidth(),
+                              horizontalArrangement = Arrangement.spacedBy(8.dp)
+                          ) {
+                              MicNoiseGateLevel.entries.forEach { level ->
+                                  val active = level == selectedGate
+                                  Surface(
+                                      onClick = {
+                                          selectedGate = level
+                                          AgentPrefs.setMicNoiseGateLevel(context, level)
+                                          McpState.notifyPrefsUpdated()
+                                      },
+                                      modifier = Modifier.weight(1f),
+                                      shape = RoundedCornerShape(12.dp),
+                                      color = if (active) matrixGreen.copy(alpha = 0.22f) else colors.surfaceContainerHigh,
+                                      border = BorderStroke(
+                                          1.dp,
+                                          if (active) matrixGreen else colors.outlineVariant.copy(alpha = 0.5f)
+                                      )
+                                  ) {
+                                      Box(
+                                          modifier = Modifier.padding(vertical = 8.dp),
+                                          contentAlignment = Alignment.Center
+                                      ) {
+                                          Text(
+                                              text = level.label.uppercase(),
+                                              style = MaterialTheme.typography.labelMedium,
+                                              fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                              color = if (active) matrixGreen else colors.onSurface
+                                          )
+                                      }
+                                  }
+                              }
+                          }
+                          Text(
+                              text = selectedGate.hint,
+                              style = MaterialTheme.typography.bodySmall,
+                              color = colors.onSurfaceVariant
+                          )
+                      }
+
+                      HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.35f))
+
+                      // Siri & Couple Mode — Under Development Card
+                      Surface(
+                          shape = RoundedCornerShape(14.dp),
+                          color = colors.surfaceContainerHigh.copy(alpha = 0.7f),
+                          border = BorderStroke(1.dp, devAmber.copy(alpha = 0.45f)),
+                          modifier = Modifier.fillMaxWidth()
+                      ) {
+                          Row(
+                              modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                              verticalAlignment = Alignment.CenterVertically,
+                              horizontalArrangement = Arrangement.spacedBy(10.dp)
+                          ) {
+                              Icon(Icons.Rounded.Lock, null, Modifier.size(18.dp), tint = devAmber)
+                              Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                  Text(
+                                      text = "Siri & Couple Mode",
+                                      style = MaterialTheme.typography.labelLarge,
+                                      color = colors.onSurface
+                                  )
+                                  Text(
+                                      text = "Currently under development — coming in a future update",
+                                      style = MaterialTheme.typography.bodySmall,
+                                      color = colors.onSurfaceVariant
+                                  )
+                              }
+                              Surface(
+                                  shape = RoundedCornerShape(99.dp),
+                                  color = devAmber.copy(alpha = 0.18f),
+                                  border = BorderStroke(1.dp, devAmber.copy(alpha = 0.7f))
+                              ) {
+                                  Text(
+                                      text = "UNDER DEV",
+                                      color = devAmber,
+                                      fontSize = 9.sp,
+                                      fontWeight = FontWeight.ExtraBold,
+                                      modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                  )
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          internal fun SearchSettingsField(query:String, change:(String)->Unit) {
+              val c=MaterialTheme.colorScheme
+              val focus=LocalFocusManager.current
+              TextField(value=query,onValueChange=change,modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=6.dp),
+                  singleLine=true,shape=CircleShape,placeholder={Text("Search settings")},
+                  leadingIcon={Icon(Icons.Rounded.Search,"Search settings")},
+                  trailingIcon={if(query.isNotEmpty()) IconButton({change("")}) { Icon(Icons.Rounded.Close,"Clear search") }},
+                  keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
+                  keyboardActions=KeyboardActions(onSearch={focus.clearFocus()}),
+                  colors=TextFieldDefaults.colors(focusedContainerColor=c.surfaceContainerHigh,
+                      unfocusedContainerColor=c.surfaceContainerLow,focusedIndicatorColor=Color.Transparent,
+                      unfocusedIndicatorColor=Color.Transparent,focusedLeadingIconColor=c.primary))
+          }
+
+          @Composable
+          internal fun SettingsIndex(query:String, change:(String)->Unit, status:String, open:(PrefPage)->Unit) {
+              val colors=MaterialTheme.colorScheme
+              val qClean = searchWords(query)
+              val showAudioCard = qClean.isEmpty() || listOf("voice", "mic", "noise", "siri", "domz", "shield", "gate", "sound", "holo", "hud").any { it in qClean }
+              if (showAudioCard) {
+                  MrDomzAudioControlCard()
+              }
+              val pages=remember(query){searchPages(query)}
+              if (pages.isEmpty() && !showAudioCard) {
+                  Text("No matching settings", style = MaterialTheme.typography.titleMedium)
+                  TextButton(onClick = { change("") }) { Text("Clear search") }
+                  return
+              }
+              val focus = LocalFocusManager.current
+              pages.groupBy { it.group }.forEach { (group, entries) ->
+                  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                      Text(group, style = MaterialTheme.typography.labelLarge, color = colors.primary,
+                          modifier = Modifier.padding(start = 4.dp))
+                      Surface(shape = RoundedCornerShape(18.dp), color = colors.surfaceContainerLow) {
+                          Column {
+                              entries.forEachIndexed { i, page ->
+                                  if (i > 0) HorizontalDivider(Modifier.padding(start = 52.dp),
+                                      color = colors.outlineVariant.copy(alpha = .45f))
+                                  Row(Modifier.fillMaxWidth().clickable {
+                                      focus.clearFocus()
+                                      open(page)
+                                  }.padding(horizontal = 14.dp, vertical = 13.dp),
+                                      verticalAlignment = Alignment.CenterVertically,
+                                      horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                      Icon(page.icon, null, Modifier.size(22.dp), tint = colors.primary)
+                                      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                          Text(page.title, style = MaterialTheme.typography.titleSmall)
+                                          Text(if (page == PrefPage.MCP) "Optional desktop connection · $status" else page.hint,
+                                              style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                      }
+                                      Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          internal fun JarvisQuickGuide(link:()->Unit,access:()->Unit,memory:()->Unit) {
+              val colors=MaterialTheme.colorScheme
+              listOf(
+                  "Talk while you work" to "Start a call and tap Float. Say “Stop” to interrupt scrolling, or “Good night MrDomz” to end the session and disconnect.",
+                  "Read and reply" to "Say “Read messages from Sandeep on WhatsApp”, then “What should I reply?” Check the chat before saying “Send that reply”.",
+                  "Watch a reel" to "Open Reels and say “Auto scroll after each reel”. MrDomz waits for playback timing. If the app hides it, say “Next reel”.",
+                  "Call someone" to "Add Mom in Contacts. Say “Call Mom” and check the number before you confirm.",
+                  "Get current answers" to "Ask “What’s trending in Nepal?” with internet access. For coding or images, connect AntiGem."
+              ).forEach { (title,body) ->
+                  Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+                  Text(body,Modifier.padding(top=3.dp,bottom=16.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
+              }
+              TextButton(onClick=link) { Text("Read more about AntiGem  →") }
+              TextButton(onClick=access) { Text("Permissions and privacy  →") }
+              TextButton(onClick=memory) { Text("Review saved memories  →") }
+          }
+
+          @Composable
+          internal fun LinkGuide(running:Boolean, live:Boolean, status:String, error:String?, copied:Boolean,
+                                 toggle:()->Unit, copy:()->Unit) {
+              val colors=MaterialTheme.colorScheme
+              val ready=running && live
+              val statusColor = if (ready) Color(0xFF16A34A) else Color(0xFFDC2626)
+              val cardBg = if (ready) Color(0xFF16A34A).copy(alpha = 0.10f) else Color(0xFFDC2626).copy(alpha = 0.08f)
+              val cardBorder = if (ready) Color(0xFF16A34A).copy(alpha = 0.45f) else Color(0xFFDC2626).copy(alpha = 0.42f)
+              Surface(color=cardBg, border=BorderStroke(1.2.dp, cardBorder), shape=RoundedCornerShape(20.dp), modifier=Modifier.fillMaxWidth()) {
+                  Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                          Box(Modifier.size(10.dp).background(statusColor, CircleShape))
+                          Text(if (ready) "Connected" else "Disconnected", style = MaterialTheme.typography.titleLarge,
+                              fontWeight = FontWeight.Bold, color = statusColor)
+                      }
+                      if (!ready && status != "Off") {
+                          Text(status, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+                      }
+                      Text(when {
+                          ready -> "AntiGem recently checked in. Try asking MrDomz to research a topic. Keep the listener running for follow-up tasks."
+                          !running -> "MCP is the link between MrDomz and AntiGem. You can skip this if you only want phone or Gemini features."
+                          else -> "Your phone is ready. AntiGem needs to start checking for tasks before it can help."
+                      },style=MaterialTheme.typography.bodyMedium)
+                      if(!error.isNullOrBlank() && !ready) Text("Connection issue — $error",style=MaterialTheme.typography.bodySmall)
+                  }
+              }
+              if(!ready) {
+                  val steps=listOf("Start the connection on this phone","Copy the private setup message","Paste it into your trusted AntiGem chat and send it. Keep the listener running.")
+                  val active=if(!running) 0 else if(!copied) 1 else 2
+                  steps.forEachIndexed { i,step ->
+                      Row(Modifier.padding(top=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                          Box(Modifier.size(28.dp).background(if(i<=active) colors.primary else colors.surfaceVariant,CircleShape),
+                              contentAlignment=Alignment.Center) {
+                              if(i<active) Icon(Icons.Rounded.Check,"Done",Modifier.size(18.dp),tint=colors.onPrimary)
+                              else Text("${i+1}",color=if(i==active) colors.onPrimary else colors.onSurfaceVariant,style=MaterialTheme.typography.labelLarge)
+                          }
+                          Text(step,Modifier.weight(1f).padding(top=3.dp),style=MaterialTheme.typography.bodyMedium,
+                              fontWeight=if(i==active) FontWeight.SemiBold else FontWeight.Normal)
+                      }
+                  }
+                  Text("The message includes an access key for phone tools. Keep it private.",Modifier.padding(vertical=14.dp),
+                      color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+                  Button(if(running) copy else toggle,Modifier.fillMaxWidth().heightIn(min=50.dp)) {
+                      Text(if(!running) "Start connection" else if(copied) "Copy again" else "Copy setup message")
+                  }
+                  if(copied && running) Text("Copied. Waiting for AntiGem to check in.",style=MaterialTheme.typography.bodySmall)
+              }
+              if(running) OutlinedButton(toggle,Modifier.fillMaxWidth().padding(top=8.dp)) { Text("Stop connection") }
+          }
+          '''
+          write_file(ROOT / "ui/SettingsDirectory.kt", settings_dir_kt)
+          print("=== MrDomz v4.1 Holo HUD + Siri Under Dev Patch Complete ===")
+          PYEOF
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build MrDomz v4.1 APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleSideloadDebug
+
+      - name: Commit & Push MrDomz v4.1 to main
+        run: |
+          git config user.name "MrDomz Bot"
+          git config user.email "bot@dravenfr.local"
+          git add -A
+          git diff --cached --quiet || git commit -m "MrDomz v4.1: Live Cyber-Holo HUD + Siri/Couple Under Development"
+          git push || echo "::warning::Push skipped; APK artifact still ready."
+
+      - name: Upload MrDomz v4.1 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MrDomz-v4.1-HoloHUD-APK
+          path: app/build/outputs/apk/sideload/debug/*.apk
+          if-no-files-found: error
