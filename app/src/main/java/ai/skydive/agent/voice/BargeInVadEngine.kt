@@ -1,4 +1,4 @@
-package
+package ai.skydive.agent.voice
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -14,14 +14,6 @@ import ai.skydive.agent.service.McpState
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
 
-/**
- * Pure real-time 16 kHz PCM Voice Activity & Barge-In Frame Analyzer.
- *
- * Uses adaptive Exponential Moving Average (EMA) background noise-floor tracking,
- * live TTS speaker playback amplitude echo-margin gating, and human-vocal Zero-Crossing Rate (ZCR)
- * filtering so background fans, keyboard clicks, and residual speaker bleed do NOT false-trigger,
- * while genuine human speech interrupts JARVIS in ~80–120 ms (4–6 frames @ 20 ms/frame).
- */
 class VadFrameAnalyzer(
     private val requiredSpeechFrames: Int = 5,
     private val requiredSilenceFrames: Int = 24,
@@ -71,13 +63,23 @@ class VadFrameAnalyzer(
         }
         var sumSq = 0.0
         var zeroCrossings = 0
-        val normPrev = if (samples[0] >= 0) 1 else -1 // Simplified sign check
+        var prevSign = samples[0].toInt() >= 0
+
         for (i in 0 until length) {
             val s = samples[i].toInt()
             val norm = s / 32768.0
             sumSq += norm * norm
+            if (i > 0) {
+                val sign = s >= 0
+                if (sign != prevSign) {
+                    zeroCrossings++
+                    prevSign = sign
+                }
+            }
         }
+
         val rms = sqrt(sumSq / length).toFloat()
+        val zcr = if (length > 1) zeroCrossings.toFloat() / (length - 1).toFloat() else 0f
 
         val dynamicThreshold = maxOf(
             baseEnergyThreshold,
@@ -113,7 +115,7 @@ class VadFrameAnalyzer(
 
         return FrameDecision(
             rms = rms,
-            zcr = 0f,
+            zcr = zcr,
             isVoiceFrame = isVoice,
             speechOnsetTriggered = onset,
             speechEndpointTriggered = endpoint
@@ -131,7 +133,7 @@ class BargeInVadEngine(
     }
 
     private val running = AtomicBoolean(false)
-    private var workerThread: Thread? = null
+    @Volatile private var workerThread: Thread? = null
 
     @SuppressLint("MissingPermission")
     fun startMonitoringDuringSpeech(onUserBargeIn: (onsetTimestampMs: Long) -> Unit) {
@@ -147,16 +149,15 @@ class BargeInVadEngine(
             var aec: AcousticEchoCanceler? = null
             var ns: NoiseSuppressor? = null
             var agc: AutomaticGainControl? = null
+            var triggered = false
             try {
                 val minBuf = AudioRecord.getMinBufferSize(
                     SAMPLE_RATE_HZ,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT
                 )
-                if (minBuf <= 0) {
-                    running.set(false)
-                    return@Thread
-                }
+                if (minBuf <= 0) return@Thread
+
                 val rec = AudioRecord(
                     MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                     SAMPLE_RATE_HZ,
@@ -166,7 +167,6 @@ class BargeInVadEngine(
                 )
                 if (rec.state != AudioRecord.STATE_INITIALIZED) {
                     runCatching { rec.release() }
-                    running.set(false)
                     return@Thread
                 }
                 record = rec
@@ -189,7 +189,6 @@ class BargeInVadEngine(
                 )
                 val frameBuf = ShortArray(FRAME_SAMPLES)
                 val startedAt = System.currentTimeMillis()
-                var triggered = false
 
                 while (running.get() && !Thread.currentThread().isInterrupted) {
                     val read = rec.read(frameBuf, 0, FRAME_SAMPLES)
@@ -205,36 +204,36 @@ class BargeInVadEngine(
                         break
                     }
                 }
-
-                runCatching { rec.stop() }
-                runCatching { aec?.release() }; aec = null
-                runCatching { ns?.release() }; ns = null
-                runCatching { agc?.release() }; agc = null
-                runCatching { rec.release() }; record = null
-
-                if (triggered) {
-                    onUserBargeIn(System.currentTimeMillis())
-                }
             } catch (_: Throwable) {
-                running.set(false)
             } finally {
                 runCatching { aec?.release() }
                 runCatching { ns?.release() }
                 runCatching { agc?.release() }
-                runCatching { record?.stop() }
+                runCatching {
+                    if (record?.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                        record.stop()
+                    }
+                }
                 runCatching { record?.release() }
                 running.set(false)
+                if (workerThread === Thread.currentThread()) {
+                    workerThread = null
+                }
+            }
+
+            if (triggered) {
+                onUserBargeIn(System.currentTimeMillis())
             }
         }, "JarvisBargeInVad").apply {
             isDaemon = true
             priority = Thread.MAX_PRIORITY - 1
-            start()
         }
         workerThread = thread
+        thread.start()
     }
 
     fun stopMonitoring() {
-        if (!running.compareAndSet(true, false)) return
+        running.set(false)
         workerThread?.interrupt()
         workerThread = null
     }
