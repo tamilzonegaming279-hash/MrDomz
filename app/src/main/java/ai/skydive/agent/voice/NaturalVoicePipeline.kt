@@ -201,7 +201,7 @@ class NaturalVoicePipeline(
         onStart: () -> Unit = {},
         onDone: () -> Unit = {}
     ) {
-        if (allowCloudNeural && ai.skydive.agent.core.MrDomzLiveSpeaker.canUseGeminiHd(context)) {
+        if (allowCloudNeural && currentVoiceRoute() == "gemini" && ai.skydive.agent.core.MrDomzLiveSpeaker.canUseGeminiHd(context)) {
             ai.skydive.agent.core.MrDomzLiveSpeaker.stopAll()
             ai.skydive.agent.core.MrDomzLiveSpeaker.speakNaturalGeminiHd(
                 context = context,

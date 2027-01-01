@@ -255,7 +255,7 @@ class SilentContinuousAudioSession(
 
                 rec.startRecording()
 
-                val vad = VadFrameAnalyzer(
+                val vad = VadFrameAnalyzer(gateLevelProvider = { AgentPrefs.getMicNoiseGateLevel(context) }, 
                     requiredSpeechFrames = 2,    // 40ms snappy speech onset
                     requiredSilenceFrames = 11,  // 220ms ultra-fast end-of-turn
                     baseEnergyThreshold = 0.020f,

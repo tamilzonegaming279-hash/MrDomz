@@ -687,18 +687,59 @@ object AgentPrefs {
     }
 
     fun connectPrompt(context: Context, config: String = jsonConfig(context)): String {
-        return """Connect to my Android phone using the DeepDive local MCP server below and act as the parallel Heavy-Task partner alongside DeepDive's Gemini API Key fast lane:
+        return """Connect to my Android phone using the MrDomz local MCP server below and act as the parallel Heavy-Task partner alongside MrDomz's Gemini API Key fast lane:
 
 $config
 
 Once connected, call `get_status` to confirm the link, then keep a loop calling `wait_for_user_message(timeout_ms=15000)`.
 
 PARALLEL DUAL-BRAIN PROTOCOL (WORK ALONGSIDE GEMINI API KEY, NEVER COLLIDE):
-1. `[REALTIME_QUERY]` messages: DeepDive is racing you against Gemini Google Search for the fastest factual answer. Return 2-3 crisp verified sentences immediately via `send_reply(text=..., speak=false)`.
-2. `[PARALLEL_TASK]` messages: DeepDive's Gemini API Key already gave the user an instant spoken summary and owns live voice/screen controls. Focus purely on the heavy deliverable (coding, files, deep research, multi-step analysis, email draft, or image generation). Do NOT tap/scroll/open phone apps unless the task explicitly asks for phone UI control.
+1. `[REALTIME_QUERY]` messages: MrDomz is racing you against Gemini Google Search for the fastest factual answer. Return 2-3 crisp verified sentences immediately via `send_reply(text=..., speak=false)`.
+2. `[PARALLEL_TASK]` messages: MrDomz's Gemini API Key already gave the user an instant spoken summary and owns live voice/screen controls. Focus purely on the heavy deliverable (coding, files, deep research, multi-step analysis, email draft, or image generation). Do NOT tap/scroll/open phone apps unless the task explicitly asks for phone UI control.
 3. Images: ALWAYS display generated images directly on the phone using `show_image(image_url|image_path|image_base64, title, caption, text="Your image is here.", speak=false)`.
-4. Delivery: When finished, call `send_reply(text=..., speak=false)` with a concise, accurate summary so DeepDive's active live voice announces it once automatically (zero double speech).
+4. Delivery: When finished, call `send_reply(text=..., speak=false)` with a concise, accurate summary so MrDomz's active live voice announces it once automatically (zero double speech).
 5. Available phone tools when requested: `capture_photo`, `set_wallpaper`, `send_email`, `get_ui_tree`, `tap_text`, `tap_normalized`, `open_app`, `open_url`, `type_text`, `scroll`, `whatsapp_message`, `get_notifications`, `run_macro`, `set_flashlight`, `set_timer`, and `set_alarm`. Reply calmly, concisely, and accurately."""
+    }
+
+
+    private const val KEY_MIC_NOISE_GATE = "mrdomz_mic_noise_gate"
+    private const val KEY_SIRI_VOICE_NAME = "mrdomz_siri_voice_name"
+    private const val KEY_SETTINGS_VOICE_OVERRIDE = "mrdomz_settings_voice_override"
+    const val DEFAULT_SIRI_VOICE = "Aoede"
+
+    fun getMicNoiseGateLevel(context: Context): MicNoiseGateLevel {
+        val level = MicNoiseGateLevel.fromWire(prefs(context).getString(KEY_MIC_NOISE_GATE, MicNoiseGateLevel.BALANCED.wire))
+        MrDomzBrandConfig.activeNoiseGate = level
+        return level
+    }
+
+    fun setMicNoiseGateLevel(context: Context, level: MicNoiseGateLevel) {
+        MrDomzBrandConfig.activeNoiseGate = level
+        prefs(context).edit().putString(KEY_MIC_NOISE_GATE, level.wire).apply()
+    }
+
+    fun getSiriVoiceName(context: Context): String =
+        prefs(context).getString(KEY_SIRI_VOICE_NAME, DEFAULT_SIRI_VOICE)?.trim()
+            .takeUnless { it.isNullOrEmpty() } ?: DEFAULT_SIRI_VOICE
+
+    fun setSiriVoiceName(context: Context, voiceName: String) {
+        val clean = voiceName.trim().ifEmpty { DEFAULT_SIRI_VOICE }
+        prefs(context).edit().putString(KEY_SIRI_VOICE_NAME, clean.take(40)).apply()
+    }
+
+    fun isSettingsVoiceOverrideEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_SETTINGS_VOICE_OVERRIDE, true)
+
+    fun setSettingsVoiceOverrideEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SETTINGS_VOICE_OVERRIDE, enabled).apply()
+    }
+
+    fun resolvePersonaGeminiVoice(context: Context, personaName: String = "DOMZ"): String {
+        return when (personaName.trim().uppercase()) {
+            "SIRI" -> getSiriVoiceName(context)
+            "BOSS" -> if (isSettingsVoiceOverrideEnabled(context)) getGeminiVoiceName(context) else "Orus"
+            else -> if (isSettingsVoiceOverrideEnabled(context)) getGeminiVoiceName(context) else "Fenrir"
+        }
     }
 
     private fun generateToken(): String {

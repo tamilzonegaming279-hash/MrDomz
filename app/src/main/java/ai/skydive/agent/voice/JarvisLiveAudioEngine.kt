@@ -281,7 +281,7 @@ class JarvisLiveAudioEngine(
                             put("disabled", false)
                             put("prefixPaddingMs", 60)
                             put("silenceDurationMs", JarvisLoudAudioEngine.HANGOVER_FRAMES * 20)
-                            put("startOfSpeechSensitivity", "START_SENSITIVITY_HIGH")
+                            put("startOfSpeechSensitivity", (if (ai.skydive.agent.core.MrDomzBrandConfig.activeNoiseGate == ai.skydive.agent.core.MicNoiseGateLevel.LOW) "START_SENSITIVITY_HIGH" else "START_SENSITIVITY_LOW"))
                             put("endOfSpeechSensitivity", "END_SENSITIVITY_HIGH")
                         })
                     })
@@ -1022,7 +1022,8 @@ class JarvisLiveAudioEngine(
         activeVoiceMode = if (voiceMode == LiveVoiceMode.GEMINI_TEXT_WITH_CARTESIA &&
             cartesiaApiKey.isNotBlank() && cartesiaVoiceId.isNotBlank()
         ) LiveVoiceMode.GEMINI_TEXT_WITH_CARTESIA else LiveVoiceMode.GEMINI_NATIVE_AUDIO
-        activeGeminiVoice = geminiVoiceName.trim().ifBlank { AgentPrefs.DEFAULT_GEMINI_VOICE }
+        AgentPrefs.getMicNoiseGateLevel(appContext)
+        activeGeminiVoice = geminiVoiceName.trim().ifBlank { AgentPrefs.resolvePersonaGeminiVoice(appContext, "DOMZ") }
         activeCartesiaKey = cartesiaApiKey.trim()
         activeCartesiaVoiceId = cartesiaVoiceId.trim()
         onFallbackRequired = onFallback

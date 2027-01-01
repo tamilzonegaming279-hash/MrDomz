@@ -63,7 +63,7 @@ class JarvisLoudAudioEngine(
         private const val FADE_OUT_SAMPLES = 48 // ~2ms @ 24kHz click-free fade-out
         private const val IDLE_KEEPALIVE_INTERVAL_MS = 20_000L
         private const val STARTUP_DISCARD_FRAMES = 2
-        internal const val SPEECH_ONSET_FRAMES = 2
+        internal const val SPEECH_ONSET_FRAMES = 4
         internal const val HANGOVER_FRAMES = 14 // 14 * 20ms = 280ms ultra-snappy end-of-turn
         private const val UPLINK_BATCH_FRAMES = 1 // 20ms real-time uplink frames (zero batching lag)
         private const val PRE_ROLL_FRAMES = 10 // 10 * 20ms = 200ms pre-roll ring buffer
@@ -117,7 +117,9 @@ class JarvisLoudAudioEngine(
             }
         }
 
-        internal fun speechThreshold(floor: Double) = maxOf(220.0, floor * 2.2).coerceAtMost(1300.0)
+        internal fun speechThreshold(floor: Double) = maxOf(420.0, floor * 3.0).coerceAtMost(1850.0)
+        internal fun speechThreshold(floor: Double, level: ai.skydive.agent.core.MicNoiseGateLevel) =
+            maxOf(level.minRms, floor * level.rmsFloorMultiplier).coerceAtMost(2400.0)
 
         // Only a successful PCM write may advance the deadline. A stalled DAC counter
         // must never push it into the future again when the microphone polls.

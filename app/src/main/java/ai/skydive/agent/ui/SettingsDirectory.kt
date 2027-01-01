@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -19,6 +20,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ai.skydive.agent.core.AgentPrefs
+import ai.skydive.agent.core.MicNoiseGateLevel
+import ai.skydive.agent.core.MrDomzBrandConfig
+import ai.skydive.agent.service.McpState
 
 internal enum class PrefPage(val group:String, val title:String, val hint:String, val icon:ImageVector, val tags:String="") {
     GUIDE("Help","Quick guide","Try a voice command or check access.",Icons.Rounded.HelpOutline,"reels auto scroll notifications phone screen messages permissions"),
@@ -28,7 +34,7 @@ internal enum class PrefPage(val group:String, val title:String, val hint:String
     PHONE("Phone & privacy","Phone controls","Choose what MrDomz can tap, read or do in other apps.",Icons.Rounded.TouchApp,"automation studio whatsapp messages notifications reply reels scroll ads routines macros floating visual robot"),
     ACCESS("Phone & privacy","Permissions",if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) "Screen Control, Overlay, Microphone & Notifications." else "Microphone & Notifications.",Icons.Rounded.Lock,"microphone accessibility screen control notifications overlay privacy permissions update स्क्रीन अनुमति"),
     TASKS("Personal","History","Review recent requests and phone actions.",Icons.Rounded.History,"logs history pause actions"),
-    VOICE("Voice & AI","Voice","Choose how MrDomz sounds and speaks.",Icons.Rounded.Mic,"hindi english deepx jarvis robot friendly"),
+    VOICE("Voice & AI","Voice","Choose how MrDomz sounds and speaks.",Icons.Rounded.Mic,"hindi english deepx jarvis robot friendly noise gate mic shield siri domz"),
     PROFILE("Personalize","About you","Tell MrDomz what to call you and how you prefer answers.",Icons.Rounded.Person,"name instructions profile"),
     MEMORY("Personalize","Memory","Review saved details or turn off memory and chat history.",Icons.Rounded.Psychology,"remember forget delete"),
     LOOK("Personalize","Appearance","Change the theme, colors and font.",Icons.Rounded.Palette,"light dark mode colour"),
@@ -75,18 +81,208 @@ internal fun searchPages(input:String):List<PrefPage> {
         q.split(' ').all { it in haystack }
     }.sortedWith(
         compareBy<PrefPage> { p ->
-            val title = searchWords(p.title)
-            when {
-                title.startsWith(q) -> 0
-                q in title -> 1
-                q in p.tags -> 2
-                else -> 3
-            }
+  val title = searchWords(p.title)
+  when {
+      title.startsWith(q) -> 0
+      q in title -> 1
+      q in p.tags -> 2
+      else -> 3
+  }
         }.thenBy { p ->
-            val idx = searchWords(p.tags).indexOf(q)
-            if (idx < 0) Int.MAX_VALUE else idx
+  val idx = searchWords(p.tags).indexOf(q)
+  if (idx < 0) Int.MAX_VALUE else idx
         }
     )
+}
+
+@Composable
+internal fun MrDomzAudioControlCard() {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    var selectedDomzVoice by remember { mutableStateOf(AgentPrefs.getGeminiVoiceName(context)) }
+    var selectedSiriVoice by remember { mutableStateOf(AgentPrefs.getSiriVoiceName(context)) }
+    var selectedGate by remember { mutableStateOf(AgentPrefs.getMicNoiseGateLevel(context)) }
+
+    val matrixGreen = Color(0xFF39FF14)
+    val siriPink = Color(0xFFFF4D9E)
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.2.dp, matrixGreen.copy(alpha = 0.55f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+  modifier = Modifier.padding(16.dp),
+  verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+  Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween
+  ) {
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          Text(
+              text = "${MrDomzBrandConfig.APP_NAME.uppercase()} VOICE & MIC SHIELD",
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.Bold,
+              color = matrixGreen
+          )
+          Text(
+              text = MrDomzBrandConfig.HUD_SUBTITLE,
+              style = MaterialTheme.typography.labelSmall,
+              letterSpacing = 1.1.sp,
+              color = colors.onSurfaceVariant
+          )
+      }
+      OutlinedButton(
+          onClick = {
+              McpState.speakOnly("MrDomz voice check complete. Neural core by DravenFr is online.")
+          },
+          contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+          border = BorderStroke(1.dp, matrixGreen.copy(alpha = 0.65f))
+      ) {
+          Icon(Icons.Rounded.VolumeUp, null, Modifier.size(16.dp), tint = matrixGreen)
+          Spacer(Modifier.width(6.dp))
+          Text("Test", style = MaterialTheme.typography.labelMedium, color = matrixGreen)
+      }
+  }
+
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Text(
+          text = "Domz Active Voice ($selectedDomzVoice)",
+          style = MaterialTheme.typography.labelLarge,
+          color = colors.onSurface
+      )
+      Row(
+          modifier = Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
+          MrDomzBrandConfig.DOMZ_GEMINI_VOICES.forEach { voice ->
+              val active = voice.equals(selectedDomzVoice, ignoreCase = true)
+              Surface(
+                  onClick = {
+                      selectedDomzVoice = voice
+                      AgentPrefs.setGeminiVoiceName(context, voice)
+                      AgentPrefs.setSettingsVoiceOverrideEnabled(context, true)
+                      McpState.notifyPrefsUpdated()
+                  },
+                  shape = CircleShape,
+                  color = if (active) matrixGreen.copy(alpha = 0.22f) else colors.surfaceContainerHigh,
+                  border = BorderStroke(
+                      1.dp,
+                      if (active) matrixGreen else colors.outlineVariant.copy(alpha = 0.5f)
+                  )
+              ) {
+                  Text(
+                      text = voice,
+                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                      style = MaterialTheme.typography.labelMedium,
+                      fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                      color = if (active) matrixGreen else colors.onSurface
+                  )
+              }
+          }
+      }
+  }
+
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Text(
+          text = "Siri Voice ($selectedSiriVoice)",
+          style = MaterialTheme.typography.labelLarge,
+          color = colors.onSurface
+      )
+      Row(
+          modifier = Modifier
+              .fillMaxWidth()
+              .horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
+          MrDomzBrandConfig.SIRI_GEMINI_VOICES.forEach { voice ->
+              val active = voice.equals(selectedSiriVoice, ignoreCase = true)
+              Surface(
+                  onClick = {
+                      selectedSiriVoice = voice
+                      AgentPrefs.setSiriVoiceName(context, voice)
+                      McpState.notifyPrefsUpdated()
+                  },
+                  shape = CircleShape,
+                  color = if (active) siriPink.copy(alpha = 0.22f) else colors.surfaceContainerHigh,
+                  border = BorderStroke(
+                      1.dp,
+                      if (active) siriPink else colors.outlineVariant.copy(alpha = 0.5f)
+                  )
+              ) {
+                  Text(
+                      text = voice,
+                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                      style = MaterialTheme.typography.labelMedium,
+                      fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                      color = if (active) siriPink else colors.onSurface
+                  )
+              }
+          }
+      }
+  }
+
+  HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.35f))
+
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp)
+      ) {
+          Icon(Icons.Rounded.GraphicEq, null, Modifier.size(16.dp), tint = matrixGreen)
+          Text(
+              text = "Mic Noise Shield · ${selectedGate.label}",
+              style = MaterialTheme.typography.labelLarge,
+              color = colors.onSurface
+          )
+      }
+      Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
+          MicNoiseGateLevel.entries.forEach { level ->
+              val active = level == selectedGate
+              Surface(
+                  onClick = {
+                      selectedGate = level
+                      AgentPrefs.setMicNoiseGateLevel(context, level)
+                      McpState.notifyPrefsUpdated()
+                  },
+                  modifier = Modifier.weight(1f),
+                  shape = RoundedCornerShape(12.dp),
+                  color = if (active) matrixGreen.copy(alpha = 0.22f) else colors.surfaceContainerHigh,
+                  border = BorderStroke(
+                      1.dp,
+                      if (active) matrixGreen else colors.outlineVariant.copy(alpha = 0.5f)
+                  )
+              ) {
+                  Box(
+                      modifier = Modifier.padding(vertical = 8.dp),
+                      contentAlignment = Alignment.Center
+                  ) {
+                      Text(
+                          text = level.label.uppercase(),
+                          style = MaterialTheme.typography.labelMedium,
+                          fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                          color = if (active) matrixGreen else colors.onSurface
+                      )
+                  }
+              }
+          }
+      }
+      Text(
+          text = selectedGate.hint,
+          style = MaterialTheme.typography.bodySmall,
+          color = colors.onSurfaceVariant
+      )
+  }
+        }
+    }
 }
 
 @Composable
@@ -100,15 +296,20 @@ internal fun SearchSettingsField(query:String, change:(String)->Unit) {
         keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
         keyboardActions=KeyboardActions(onSearch={focus.clearFocus()}),
         colors=TextFieldDefaults.colors(focusedContainerColor=c.surfaceContainerHigh,
-            unfocusedContainerColor=c.surfaceContainerLow,focusedIndicatorColor=Color.Transparent,
-            unfocusedIndicatorColor=Color.Transparent,focusedLeadingIconColor=c.primary))
+  unfocusedContainerColor=c.surfaceContainerLow,focusedIndicatorColor=Color.Transparent,
+  unfocusedIndicatorColor=Color.Transparent,focusedLeadingIconColor=c.primary))
 }
 
 @Composable
 internal fun SettingsIndex(query:String, change:(String)->Unit, status:String, open:(PrefPage)->Unit) {
     val colors=MaterialTheme.colorScheme
+    val qClean = searchWords(query)
+    val showAudioCard = qClean.isEmpty() || listOf("voice", "mic", "noise", "siri", "domz", "shield", "gate", "sound").any { it in qClean }
+    if (showAudioCard) {
+        MrDomzAudioControlCard()
+    }
     val pages=remember(query){searchPages(query)}
-    if (pages.isEmpty()) {
+    if (pages.isEmpty() && !showAudioCard) {
         Text("No matching settings", style = MaterialTheme.typography.titleMedium)
         TextButton(onClick = { change("") }) { Text("Clear search") }
         return
@@ -116,30 +317,30 @@ internal fun SettingsIndex(query:String, change:(String)->Unit, status:String, o
     val focus = LocalFocusManager.current
     pages.groupBy { it.group }.forEach { (group, entries) ->
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(group, style = MaterialTheme.typography.labelLarge, color = colors.primary,
-                modifier = Modifier.padding(start = 4.dp))
-            Surface(shape = RoundedCornerShape(18.dp), color = colors.surfaceContainerLow) {
-                Column {
-                    entries.forEachIndexed { i, page ->
-                        if (i > 0) HorizontalDivider(Modifier.padding(start = 52.dp),
-                            color = colors.outlineVariant.copy(alpha = .45f))
-                        Row(Modifier.fillMaxWidth().clickable {
-                            focus.clearFocus()
-                            open(page)
-                        }.padding(horizontal = 14.dp, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(page.icon, null, Modifier.size(22.dp), tint = colors.primary)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(page.title, style = MaterialTheme.typography.titleSmall)
-                                Text(if (page == PrefPage.MCP) "Optional desktop connection · $status" else page.hint,
-                                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                            }
-                            Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
+  Text(group, style = MaterialTheme.typography.labelLarge, color = colors.primary,
+      modifier = Modifier.padding(start = 4.dp))
+  Surface(shape = RoundedCornerShape(18.dp), color = colors.surfaceContainerLow) {
+      Column {
+          entries.forEachIndexed { i, page ->
+              if (i > 0) HorizontalDivider(Modifier.padding(start = 52.dp),
+                  color = colors.outlineVariant.copy(alpha = .45f))
+              Row(Modifier.fillMaxWidth().clickable {
+                  focus.clearFocus()
+                  open(page)
+              }.padding(horizontal = 14.dp, vertical = 13.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                  Icon(page.icon, null, Modifier.size(22.dp), tint = colors.primary)
+                  Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                      Text(page.title, style = MaterialTheme.typography.titleSmall)
+                      Text(if (page == PrefPage.MCP) "Optional desktop connection · $status" else page.hint,
+                          style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                  }
+                  Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+              }
+          }
+      }
+  }
         }
     }
 }
@@ -164,7 +365,7 @@ internal fun JarvisQuickGuide(link:()->Unit,access:()->Unit,memory:()->Unit) {
 
 @Composable
 internal fun LinkGuide(running:Boolean, live:Boolean, status:String, error:String?, copied:Boolean,
-                       toggle:()->Unit, copy:()->Unit) {
+             toggle:()->Unit, copy:()->Unit) {
     val colors=MaterialTheme.colorScheme
     val ready=running && live
     val statusColor = if (ready) Color(0xFF16A34A) else Color(0xFFDC2626)
@@ -172,40 +373,40 @@ internal fun LinkGuide(running:Boolean, live:Boolean, status:String, error:Strin
     val cardBorder = if (ready) Color(0xFF16A34A).copy(alpha = 0.45f) else Color(0xFFDC2626).copy(alpha = 0.42f)
     Surface(color=cardBg, border=BorderStroke(1.2.dp, cardBorder), shape=RoundedCornerShape(20.dp), modifier=Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(10.dp).background(statusColor, CircleShape))
-                Text(if (ready) "Connected" else "Disconnected", style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold, color = statusColor)
-            }
-            if (!ready && status != "Off") {
-                Text(status, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
-            }
-            Text(when {
-                ready -> "AntiGem recently checked in. Try asking MrDomz to research a topic. Keep the listener running for follow-up tasks."
-                !running -> "MCP is the link between MrDomz and AntiGem. You can skip this if you only want phone or Gemini features."
-                else -> "Your phone is ready. AntiGem needs to start checking for tasks before it can help."
-            },style=MaterialTheme.typography.bodyMedium)
-            if(!error.isNullOrBlank() && !ready) Text("Connection issue — $error",style=MaterialTheme.typography.bodySmall)
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Box(Modifier.size(10.dp).background(statusColor, CircleShape))
+      Text(if (ready) "Connected" else "Disconnected", style = MaterialTheme.typography.titleLarge,
+          fontWeight = FontWeight.Bold, color = statusColor)
+  }
+  if (!ready && status != "Off") {
+      Text(status, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+  }
+  Text(when {
+      ready -> "AntiGem recently checked in. Try asking MrDomz to research a topic. Keep the listener running for follow-up tasks."
+      !running -> "MCP is the link between MrDomz and AntiGem. You can skip this if you only want phone or Gemini features."
+      else -> "Your phone is ready. AntiGem needs to start checking for tasks before it can help."
+  },style=MaterialTheme.typography.bodyMedium)
+  if(!error.isNullOrBlank() && !ready) Text("Connection issue — $error",style=MaterialTheme.typography.bodySmall)
         }
     }
     if(!ready) {
         val steps=listOf("Start the connection on this phone","Copy the private setup message","Paste it into your trusted AntiGem chat and send it. Keep the listener running.")
         val active=if(!running) 0 else if(!copied) 1 else 2
         steps.forEachIndexed { i,step ->
-            Row(Modifier.padding(top=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(28.dp).background(if(i<=active) colors.primary else colors.surfaceVariant,CircleShape),
-                    contentAlignment=Alignment.Center) {
-                    if(i<active) Icon(Icons.Rounded.Check,"Done",Modifier.size(18.dp),tint=colors.onPrimary)
-                    else Text("${i+1}",color=if(i==active) colors.onPrimary else colors.onSurfaceVariant,style=MaterialTheme.typography.labelLarge)
-                }
-                Text(step,Modifier.weight(1f).padding(top=3.dp),style=MaterialTheme.typography.bodyMedium,
-                    fontWeight=if(i==active) FontWeight.SemiBold else FontWeight.Normal)
-            }
+  Row(Modifier.padding(top=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+      Box(Modifier.size(28.dp).background(if(i<=active) colors.primary else colors.surfaceVariant,CircleShape),
+          contentAlignment=Alignment.Center) {
+          if(i<active) Icon(Icons.Rounded.Check,"Done",Modifier.size(18.dp),tint=colors.onPrimary)
+          else Text("${i+1}",color=if(i==active) colors.onPrimary else colors.onSurfaceVariant,style=MaterialTheme.typography.labelLarge)
+      }
+      Text(step,Modifier.weight(1f).padding(top=3.dp),style=MaterialTheme.typography.bodyMedium,
+          fontWeight=if(i==active) FontWeight.SemiBold else FontWeight.Normal)
+  }
         }
         Text("The message includes an access key for phone tools. Keep it private.",Modifier.padding(vertical=14.dp),
-            color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+  color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
         Button(if(running) copy else toggle,Modifier.fillMaxWidth().heightIn(min=50.dp)) {
-            Text(if(!running) "Start connection" else if(copied) "Copy again" else "Copy setup message")
+  Text(if(!running) "Start connection" else if(copied) "Copy again" else "Copy setup message")
         }
         if(copied && running) Text("Copied. Waiting for AntiGem to check in.",style=MaterialTheme.typography.bodySmall)
     }

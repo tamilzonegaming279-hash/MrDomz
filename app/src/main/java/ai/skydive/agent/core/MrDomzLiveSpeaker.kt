@@ -109,6 +109,10 @@ object MrDomzLiveSpeaker {
     fun currentGeminiVoiceName(): String = voiceNameFor(_currentPersona.value)
 
     fun canUseGeminiHd(context: Context): Boolean {
+        val pref = AgentPrefs.getActiveVoiceProvider(context)
+        if (pref == "offline" || pref == "cartesia" || pref == "local_tts") return false
+        if (!AgentPrefs.isCloudNeuralTtsEnabled(context)) return false
+        if (pref == "auto" && AgentPrefs.hasCartesiaConfigured(context)) return false
         init(context)
         return runCatching { AgentPrefs.getEffectiveGeminiApiKey(context).isNotBlank() }.getOrDefault(false)
     }
@@ -290,9 +294,9 @@ object MrDomzLiveSpeaker {
     }
 
     private fun voiceNameFor(speaker: ActivePersona): String = when (speaker) {
-        ActivePersona.SIRI -> "Aoede"
-        ActivePersona.DOMZ -> "Fenrir"
-        ActivePersona.BOSS -> "Orus"
+        ActivePersona.SIRI -> appContext?.let { AgentPrefs.resolvePersonaGeminiVoice(it, "SIRI") } ?: "Fenrir"
+        ActivePersona.DOMZ -> appContext?.let { AgentPrefs.resolvePersonaGeminiVoice(it, "DOMZ") } ?: "Fenrir"
+        ActivePersona.BOSS -> appContext?.let { AgentPrefs.resolvePersonaGeminiVoice(it, "BOSS") } ?: "Fenrir"
     }
 
     private fun fetchGeminiAudioClip(apiKey: String, speaker: ActivePersona, text: String): PcmClip? {

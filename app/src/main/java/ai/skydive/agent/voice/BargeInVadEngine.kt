@@ -15,20 +15,21 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
 
 class VadFrameAnalyzer(
-    private val requiredSpeechFrames: Int = 5,
+    private val requiredSpeechFrames: Int = 6,
     private val requiredSilenceFrames: Int = 24,
-    private val baseEnergyThreshold: Float = 0.024f,
-    private val echoLeakGain: Float = 0.055f
+    private val baseEnergyThreshold: Float = 0.036f,
+    private val echoLeakGain: Float = 0.072f,
+    private val gateLevelProvider: () -> ai.skydive.agent.core.MicNoiseGateLevel = {
+        ai.skydive.agent.core.MicNoiseGateLevel.BALANCED
+    }
 ) {
-    var noiseFloorRms: Float = 0.008f
+    private val hpf = ai.skydive.agent.core.HighPassFilter16k(alpha = 0.94f)
+    var noiseFloorRms: Float = 0.010f
         private set
-
     var consecutiveSpeechFrames: Int = 0
         private set
-
     var consecutiveSilenceFrames: Int = 0
         private set
-
     var inSpeechSegment: Boolean = false
         private set
 
@@ -41,7 +42,8 @@ class VadFrameAnalyzer(
     )
 
     fun reset() {
-        noiseFloorRms = 0.008f
+        hpf.reset()
+        noiseFloorRms = 0.010f
         consecutiveSpeechFrames = 0
         consecutiveSilenceFrames = 0
         inSpeechSegment = false
@@ -49,7 +51,7 @@ class VadFrameAnalyzer(
 
     fun beginConfirmedSpeech() {
         inSpeechSegment = true
-        consecutiveSpeechFrames = requiredSpeechFrames
+        consecutiveSpeechFrames = maxOf(requiredSpeechFrames, gateLevelProvider().onsetFrames)
         consecutiveSilenceFrames = 0
     }
 
@@ -59,66 +61,56 @@ class VadFrameAnalyzer(
         activeSpeakerAmplitude: Float = 0f
     ): FrameDecision {
         if (length <= 0) {
-            return FrameDecision(0f, 0f, isVoiceFrame = false, speechOnsetTriggered = false, speechEndpointTriggered = false)
+  return FrameDecision(0f, 0f, isVoiceFrame = false, speechOnsetTriggered = false, speechEndpointTriggered = false)
         }
-        var sumSq = 0.0
-        var zeroCrossings = 0
-        var prevSign = samples[0].toInt() >= 0
+        val level = gateLevelProvider()
+        val stats = hpf.analyzePcm16Shorts(samples, length)
+        val rms = stats.rmsNormalized
+        val zcr = stats.zcr
 
-        for (i in 0 until length) {
-            val s = samples[i].toInt()
-            val norm = s / 32768.0
-            sumSq += norm * norm
-            if (i > 0) {
-                val sign = s >= 0
-                if (sign != prevSign) {
-                    zeroCrossings++
-                    prevSign = sign
-                }
-            }
-        }
-
-        val rms = sqrt(sumSq / length).toFloat()
-        val zcr = if (length > 1) zeroCrossings.toFloat() / (length - 1).toFloat() else 0f
-
+        val effectiveBase = maxOf(baseEnergyThreshold, level.vadEnergyThreshold)
+        val effectiveEchoGain = maxOf(echoLeakGain, level.echoLeakGain)
+        val floorMult = level.rmsFloorMultiplier.toFloat()
         val dynamicThreshold = maxOf(
-            baseEnergyThreshold,
-            noiseFloorRms * 2.8f + activeSpeakerAmplitude.coerceIn(0f, 1f) * echoLeakGain
+  effectiveBase,
+  noiseFloorRms * floorMult + activeSpeakerAmplitude.coerceIn(0f, 1f) * effectiveEchoGain
         )
-        val isVoice = rms >= dynamicThreshold
+        val inVocalBand = zcr in level.zcrMin..level.zcrMax
+        val isVoice = rms >= dynamicThreshold && inVocalBand
 
         if (!isVoice && !inSpeechSegment) {
-            noiseFloorRms = (noiseFloorRms * 0.94f + rms * 0.06f).coerceIn(0.003f, 0.06f)
+  noiseFloorRms = (noiseFloorRms * 0.94f + rms * 0.06f).coerceIn(0.004f, 0.08f)
         }
 
+        val neededFrames = maxOf(requiredSpeechFrames, level.onsetFrames)
         var onset = false
         var endpoint = false
         if (isVoice) {
-            consecutiveSpeechFrames++
-            consecutiveSilenceFrames = 0
-            if (!inSpeechSegment && consecutiveSpeechFrames >= requiredSpeechFrames) {
-                inSpeechSegment = true
-                onset = true
-            }
+  consecutiveSpeechFrames++
+  consecutiveSilenceFrames = 0
+  if (!inSpeechSegment && consecutiveSpeechFrames >= neededFrames) {
+      inSpeechSegment = true
+      onset = true
+  }
         } else {
-            if (inSpeechSegment) {
-                consecutiveSilenceFrames++
-                if (consecutiveSilenceFrames >= requiredSilenceFrames) {
-                    inSpeechSegment = false
-                    consecutiveSpeechFrames = 0
-                    endpoint = true
-                }
-            } else {
-                consecutiveSpeechFrames = (consecutiveSpeechFrames - 1).coerceAtLeast(0)
-            }
+  if (inSpeechSegment) {
+      consecutiveSilenceFrames++
+      if (consecutiveSilenceFrames >= requiredSilenceFrames) {
+          inSpeechSegment = false
+          consecutiveSpeechFrames = 0
+          endpoint = true
+      }
+  } else {
+      consecutiveSpeechFrames = (consecutiveSpeechFrames - 1).coerceAtLeast(0)
+  }
         }
 
         return FrameDecision(
-            rms = rms,
-            zcr = zcr,
-            isVoiceFrame = isVoice,
-            speechOnsetTriggered = onset,
-            speechEndpointTriggered = endpoint
+  rms = rms,
+  zcr = zcr,
+  isVoiceFrame = isVoice,
+  speechOnsetTriggered = onset,
+  speechEndpointTriggered = endpoint
         )
     }
 }

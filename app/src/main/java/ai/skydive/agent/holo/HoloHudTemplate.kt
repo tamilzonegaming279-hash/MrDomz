@@ -257,7 +257,7 @@ object HoloHudTemplate {
 
   <div class="hud-header">
     <div>
-      <div class="code-tag" id="hud-code">SYS.JRV // LIVE</div>
+      <div class="code-tag" data-brand="NEURAL CORE · DRAVENFR" id="hud-code">MRDOMZ // NEURAL CORE · DRAVENFR</div>
       <div class="hud-title" id="hud-title">HOLOGRAPHIC INTEL</div>
     </div>
     <div class="top-actions">
@@ -295,7 +295,7 @@ object HoloHudTemplate {
       <div id="holo-image-wrap" class="grid-backdrop">
         <div style="display:flex;justify-content:space-between;margin-bottom:6px;gap:4px;">
           <button class="holo-btn active" id="sh-wire" onclick="setPhotoShader('WIREFRAME')">CYAN WIREFRAME</button>
-          <button class="holo-btn" id="sh-dos" onclick="setPhotoShader('DOSSIER')">STARK DOSSIER</button>
+          <button class="holo-btn" id="sh-dos" onclick="setPhotoShader('DOSSIER')">MRDOMZ DOSSIER</button>
           <button class="holo-btn amber" onclick="requestAiHologram()">AI 3D HOLO</button>
         </div>
         <canvas id="holo-canvas"></canvas>
@@ -307,7 +307,7 @@ object HoloHudTemplate {
   </div>
 
   <div id="editor-drawer">
-    <div class="code-tag" style="margin-bottom:6px;">LIVE TELEMETRY MODIFIER</div>
+    <div class="code-tag" data-brand="NEURAL CORE · DRAVENFR" style="margin-bottom:6px;">LIVE TELEMETRY MODIFIER</div>
     <div style="display:flex; gap:6px; align-items:center;">
       <input id="ed-label" placeholder="Label" />
       <input id="ed-val" type="number" step="0.1" placeholder="Value" />
@@ -624,7 +624,7 @@ object HoloHudTemplate {
       document.getElementById('grounded-sources').textContent='';
       document.getElementById('chart-box').style.display = 'none';
       document.getElementById('holo-image-wrap').style.display = 'block';
-      document.getElementById('hud-title').textContent = titleText || 'BIOMETRIC HOLOGRAM';
+      document.getElementById('hud-title').textContent = titleText || 'MRDOMZ · NEURAL CORE';
       document.getElementById('hero-metric').textContent = directAiRender ? '3D AI MESH' : 'WIREFRAME';
       document.getElementById('hero-unit').textContent = 'HOLOGRAPHIC MATRIX ACTIVE';
 
