@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Hex Cyber Crest -->
+    <path
+        android:fillColor="#07160B"
+        android:strokeColor="#39FF14"
+        android:strokeWidth="2.4"
+        android:pathData="M54,20 L80,35 L80,69 L54,84 L28,69 L28,35 Z" />
+    <!-- Domz Cyber Horns -->
+    <path
+        android:fillColor="#E2FBE9"
+        android:pathData="M34,39 L30,26 L41,35 Z" />
+    <path
+        android:fillColor="#E2FBE9"
+        android:pathData="M74,39 L78,26 L67,35 Z" />
+    <!-- Obsidian Visor -->
+    <path
+        android:fillColor="#020704"
+        android:strokeColor="#00F0FF"
+        android:strokeWidth="1.8"
+        android:pathData="M34,40 H74 Q78,40 78,44 V60 Q78,64 74,64 H34 Q30,64 30,60 V44 Q30,40 34,40 Z" />
+    <!-- Neon Matrix Eyes -->
+    <path
+        android:fillColor="#39FF14"
+        android:pathData="M38,48 H48 Q50,48 50,50 V52 Q50,54 48,54 H38 Q36,54 36,52 V50 Q36,48 38,48 Z" />
+    <path
+        android:fillColor="#39FF14"
+        android:pathData="M60,48 H70 Q72,48 72,50 V52 Q72,54 70,54 H60 Q58,54 58,52 V50 Q58,48 60,48 Z" />
+    <!-- Cyber Equalizer Smile -->
+    <path
+        android:strokeColor="#00F0FF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M45,58 Q54,63 63,58" />
+    <!-- Bottom Neural Core Dot -->
+    <path
+        android:fillColor="#39FF14"
+        android:pathData="M54,70 A4.2,4.2 0 1,1 53.99,70 Z" />
+</vector>

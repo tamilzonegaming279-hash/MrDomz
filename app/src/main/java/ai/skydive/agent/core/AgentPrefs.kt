@@ -742,6 +742,32 @@ PARALLEL DUAL-BRAIN PROTOCOL (WORK ALONGSIDE GEMINI API KEY, NEVER COLLIDE):
         }
     }
 
+
+    private const val KEY_CYBER_SFX_ENABLED = "mrdomz_cyber_sfx_enabled"
+    private const val KEY_CYBER_HAPTICS_ENABLED = "mrdomz_cyber_haptics_enabled"
+    private const val KEY_CYBER_BOOT_SPLASH = "mrdomz_cyber_boot_splash_enabled"
+
+    fun isCyberSfxEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CYBER_SFX_ENABLED, true)
+
+    fun setCyberSfxEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CYBER_SFX_ENABLED, enabled).apply()
+    }
+
+    fun isCyberHapticsEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CYBER_HAPTICS_ENABLED, true)
+
+    fun setCyberHapticsEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CYBER_HAPTICS_ENABLED, enabled).apply()
+    }
+
+    fun isCyberBootSplashEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CYBER_BOOT_SPLASH, true)
+
+    fun setCyberBootSplashEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CYBER_BOOT_SPLASH, enabled).apply()
+    }
+
     private fun generateToken(): String {
         val bytes = ByteArray(TOKEN_BYTES)
         secureRandom.nextBytes(bytes)
