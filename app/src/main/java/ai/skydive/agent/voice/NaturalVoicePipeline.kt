@@ -6,7 +6,6 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.MediaPlayer
 import ai.skydive.agent.core.AgentPrefs
-import ai.skydive.agent.core.BrainProviderType
 import ai.skydive.agent.service.McpState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,13 +15,16 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.sqrt
 
 /**
  * Ultra-Low-Latency Synchronized Streaming Voice Pipeline for JARVIS:
@@ -30,13 +32,11 @@ import java.util.concurrent.atomic.AtomicLong
  * - **Strict API-Key Lock Law**: Whenever Cartesia Sonic 3.6 or Gemini TTS API key is configured,
  *   always speaks through that provider (never silently downgrades to robotic local TTS).
  * - **Persistent Cartesia WebSocket + Single-AudioTrack Clause Streaming**:
- *   Streams clauses as soon as Google AI Studio / Qwen / Gemma emits sentence 1 (`TTFA < 1s`),
- *   keeping a single gapless 44.1 kHz 16-bit PCM `AudioTrack` open across multi-sentence turns
- *   so there are zero inter-sentence gaps, pops, missing words, or clipped tails.
- * - **Per-Turn Isolated Cancellation Token & `trackLock`**: Eliminates cross-turn boolean races
+ *   Streams clauses as soon as the brain emits sentence 1, keeping a single gapless 44.1 kHz
+ *   16-bit PCM `AudioTrack` open across multi-sentence turns.
+ * - **Per-Turn Isolated Cancellation Token & `trackLock`**: Eliminates cross-turn races
  *   and prevents concurrent `AudioTrack.release()` crashes while an IO write is in flight.
- * - **Zero Duplicate Audio**: Deduplicates normalized clauses within an active turn so the same
- *   text is never synthesized or spoken twice.
+ * - **Zero Duplicate Audio**: Deduplicates normalized clauses within an active turn.
  */
 class NaturalVoicePipeline(
     private val context: Context,
@@ -67,11 +67,6 @@ class NaturalVoicePipeline(
         internal fun isApiVoiceRoute(route: String): Boolean =
             route in setOf("cartesia", "cartesia_no_voice", "gemini")
 
-        /**
-         * Never let robotic local Android TTS hijack a call or auto-start during brief
-         * network blips whenever the user has a cloud voice configured and didn't explicitly
-         * choose `"offline"` (or `"local_tts"`).
-         */
         internal fun shouldSuppressLocalTts(
             activePref: String,
             hasCartesiaKey: Boolean,
@@ -162,31 +157,28 @@ class NaturalVoicePipeline(
 
     /**
      * Immediately halts all active audio output, cancels server-side WebSocket & HTTP streams,
-     * pauses & flushes hardware PCM buffers under [trackLock], and clears pending clauses (<15 ms).
+     * detaches & releases active AudioTrack under [trackLock], and clears pending clauses.
      */
     fun stopAll() {
         turnEpochCounter.incrementAndGet()
         spokenClausesInTurn.clear()
-        activeTurnCancel.set(true)
-        cloudVoices.release(activeTurnCancel)
+        val prevCancel = activeTurnCancel
+        prevCancel.set(true)
+        cloudVoices.release(prevCancel)
         cloudPlaying.set(false)
         McpState.setSpeakAmplitude(0f)
 
         CartesiaWebSocketPool.cancelAllActiveContexts()
         CartesiaTtsClient.abortActiveStream()
 
-        runCatching { clauseChannel?.close() }
+        val ch = clauseChannel
         clauseChannel = null
+        runCatching { ch?.close() }
+
         activeStreamJob?.cancel()
         activeStreamJob = null
 
-        // The stream worker owns the fade, stop and release. The UI only signals cancellation.
-        val player = activePlayer
-        activePlayer = null
-        if (player != null) {
-            runCatching { player.stop() }
-            runCatching { player.release() }
-        }
+        stopPlayerAndTrack(interruptTrack = true)
         fallbackTts.stop()
     }
 
@@ -202,9 +194,6 @@ class NaturalVoicePipeline(
     fun isReady(): Boolean =
         AgentPrefs.hasLocalNeuralTtsConfigured(context) || AgentPrefs.hasCartesiaConfigured(context) || fallbackTts.isReady()
 
-    /**
-     * Starts a fresh spoken turn (preempting any stale speech) and streams audio immediately.
-     */
     fun speakNatural(
         text: String,
         languageTag: String,
@@ -228,7 +217,7 @@ class NaturalVoicePipeline(
             onDone()
             return
         }
-        // Cancel previous turn cleanly and issue an isolated cancellation token for this new turn
+
         activeTurnCancel.set(true)
         CartesiaWebSocketPool.cancelAllActiveContexts()
         CartesiaTtsClient.abortActiveStream()
@@ -237,8 +226,7 @@ class NaturalVoicePipeline(
 
         val newEpoch = turnEpochCounter.incrementAndGet()
         spokenClausesInTurn.clear()
-        val normSig = normalizeClauseKey(clean)
-        spokenClausesInTurn.add(normSig)
+        spokenClausesInTurn.add(normalizeClauseKey(clean))
 
         val route = currentVoiceRoute()
         if (route == "cartesia") {
@@ -268,11 +256,6 @@ class NaturalVoicePipeline(
         )
     }
 
-    /**
-     * Appends a follow-up streamed sentence into the active turn's gapless audio pipeline
-     * so Cartesia begins synthesizing sentence 2+ immediately without waiting for sentence 1
-     * playback to finish, and strictly skips duplicate sentences.
-     */
     fun enqueueNaturalClause(
         text: String,
         languageTag: String,
@@ -290,7 +273,7 @@ class NaturalVoicePipeline(
         val curEpoch = turnEpochCounter.get()
         val ch = clauseChannel
         if (currentVoiceRoute() == "cartesia" && ch != null && activeStreamJob?.isActive == true && !activeTurnCancel.get()) {
-            val offered = ch.trySend(
+            return ch.trySend(
                 QueuedClause(
                     cleanText = clean,
                     languageTag = languageTag,
@@ -300,7 +283,6 @@ class NaturalVoicePipeline(
                     onQueueDrained = onDone
                 )
             ).isSuccess
-            if (offered) return true
         }
         return false
     }
@@ -351,19 +333,29 @@ class NaturalVoicePipeline(
         )
     }
 
-    private fun stopPlayerAndTrack() {
+    private fun stopPlayerAndTrack(interruptTrack: Boolean = false) {
         val prevPlayer = activePlayer
         activePlayer = null
         if (prevPlayer != null) {
             runCatching { prevPlayer.stop(); prevPlayer.release() }
         }
-        synchronized(trackLock) {
-            val prevTrack = activeAudioTrack
+        val prevTrack = synchronized(trackLock) {
+            val t = activeAudioTrack
             activeAudioTrack = null
-            if (prevTrack != null) {
-                runCatching { prevTrack.pause(); prevTrack.flush(); prevTrack.release() }
-            }
+            t
         }
+        releaseTrackSafely(prevTrack, interruptTrack)
+    }
+
+    private fun releaseTrackSafely(track: AudioTrack?, interrupt: Boolean) {
+        if (track == null) return
+        if (interrupt) {
+            runCatching { VoiceDrain.interrupt(track) }
+        }
+        runCatching { track.pause() }
+        runCatching { track.flush() }
+        runCatching { track.stop() }
+        runCatching { track.release() }
     }
 
     private fun startOrAppendCartesiaStream(
@@ -389,11 +381,21 @@ class NaturalVoicePipeline(
             return
         }
 
-        if (isNewTurn) {
-            runCatching { clauseChannel?.close() }
-            activeStreamJob?.cancel()
-            stopPlayerAndTrack()
+        if (!isNewTurn) {
+            val existing = clauseChannel
+            if (existing != null && activeStreamJob?.isActive == true && !turnCancel.get()) {
+                val sent = existing.trySend(
+                    QueuedClause(cleanText, languageTag, true, epoch, onStart, onDone)
+                ).isSuccess
+                if (sent) return
+            }
         }
+
+        val prevChannel = clauseChannel
+        clauseChannel = null
+        runCatching { prevChannel?.close() }
+        activeStreamJob?.cancel()
+        stopPlayerAndTrack(interruptTrack = false)
 
         val ch = Channel<QueuedClause>(capacity = 256)
         clauseChannel = ch
@@ -401,6 +403,7 @@ class NaturalVoicePipeline(
 
         cloudVoices.claim(turnCancel)
         fallbackTts.stop()
+
         activeStreamJob = scope.launch {
             val sampleRate = CartesiaTtsClient.DEFAULT_SAMPLE_RATE
             val modelId = AgentPrefs.getCartesiaModelId(context)
@@ -413,38 +416,69 @@ class NaturalVoicePipeline(
             var latestOnDone = onDone
 
             fun ensureSharedTrack(): AudioTrack? {
-                track?.let { return it }
-                val minBuf = AudioTrack.getMinBufferSize(
-                    sampleRate,
-                    AudioFormat.CHANNEL_OUT_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT
-                ).coerceAtLeast(4096)
-                val built = AudioTrack.Builder()
-                    .setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ASSISTANT)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                            .build()
-                    )
-                    .setAudioFormat(
-                        AudioFormat.Builder()
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(sampleRate)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build()
-                    )
-                    .setBufferSizeInBytes(maxOf(minBuf * 4, 35_280)) // ~400 ms @ 44.1 kHz prevents underruns
-                    .setTransferMode(AudioTrack.MODE_STREAM)
-                    .build()
-                if (built.state != AudioTrack.STATE_INITIALIZED) {
-                    runCatching { built.release() }
-                    return null
-                }
                 synchronized(trackLock) {
+                    activeAudioTrack?.let { return it }
+                    val minBuf = AudioTrack.getMinBufferSize(
+                        sampleRate,
+                        AudioFormat.CHANNEL_OUT_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT
+                    ).coerceAtLeast(4096)
+                    val built = AudioTrack.Builder()
+                        .setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build()
+                        )
+                        .setAudioFormat(
+                            AudioFormat.Builder()
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                .setSampleRate(sampleRate)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                .build()
+                        )
+                        .setBufferSizeInBytes(maxOf(minBuf * 4, 35_280))
+                        .setTransferMode(AudioTrack.MODE_STREAM)
+                        .build()
+                    if (built.state != AudioTrack.STATE_INITIALIZED) {
+                        runCatching { built.release() }
+                        return null
+                    }
                     track = built
                     activeAudioTrack = built
+                    return built
                 }
-                return built
+            }
+
+            fun writePcmToTrack(audioTrack: AudioTrack, merged: ByteArray, evenLen: Int, current: QueuedClause) {
+                if (evenLen <= 0 || turnCancel.get() || turnEpochCounter.get() != epoch) return
+                if (!firedStart) {
+                    firedStart = true
+                    JarvisLoudAudioEngine.applySoftFadeInPcm16(merged, evenLen, rampSamples = 132)
+                    cloudPlaying.set(true)
+                    synchronized(trackLock) {
+                        if (!turnCancel.get() && activeAudioTrack === audioTrack) {
+                            runCatching { audioTrack.play() }
+                        }
+                    }
+                    JarvisSessionManager.onFirstAudioFramePlayed()
+                    scope.launch(Dispatchers.Main) { current.onStart() }
+                }
+                var off = 0
+                while (off < evenLen && !turnCancel.get() && turnEpochCounter.get() == epoch) {
+                    val w = synchronized(trackLock) {
+                        if (activeAudioTrack !== audioTrack || turnCancel.get()) -1
+                        else audioTrack.write(merged, off, evenLen - off, AudioTrack.WRITE_NON_BLOCKING)
+                    }
+                    if (w > 0) {
+                        off += w
+                        totalBytesWritten += w
+                    } else if (w == 0) {
+                        Thread.sleep(3L)
+                    } else {
+                        break
+                    }
+                }
             }
 
             try {
@@ -485,35 +519,12 @@ class NaturalVoicePipeline(
                                         merged.size
                                     }
                                     if (evenLen <= 0) continue
-                                    if (!firedStart) {
-                                        firedStart = true
-                                        JarvisLoudAudioEngine.applySoftFadeInPcm16(merged, evenLen, rampSamples = 132)
-                                        cloudPlaying.set(true)
-                                        synchronized(trackLock) {
-                                            if (!turnCancel.get()) audioTrack.play()
-                                        }
-                                        JarvisSessionManager.onFirstAudioFramePlayed()
-                                        scope.launch(Dispatchers.Main) { current.onStart() }
-                                    }
                                     val now = System.currentTimeMillis()
                                     if (now - lastAmpMs >= 40L) {
                                         lastAmpMs = now
                                         McpState.setSpeakAmplitude(computeRms(merged, evenLen))
                                     }
-                                    if (!turnCancel.get()) {
-                                        var off = 0
-                                        while (off < evenLen && !turnCancel.get() && turnEpochCounter.get() == epoch) {
-                                            val w = audioTrack.write(merged, off, evenLen - off, AudioTrack.WRITE_NON_BLOCKING)
-                                            if (w > 0) {
-                                                off += w
-                                                totalBytesWritten += w
-                                            } else if (w == 0) {
-                                                Thread.sleep(3L)
-                                            } else {
-                                                break
-                                            }
-                                        }
-                                    }
+                                    writePcmToTrack(audioTrack, merged, evenLen, current)
                                 }
                             }
                         } else {
@@ -545,42 +556,17 @@ class NaturalVoicePipeline(
                                         merged.size
                                     }
                                     if (evenLen > 0 && !turnCancel.get()) {
-                                        if (!firedStart) {
-                                            firedStart = true
-                                            JarvisLoudAudioEngine.applySoftFadeInPcm16(merged, evenLen, rampSamples = 132)
-                                            cloudPlaying.set(true)
-                                            synchronized(trackLock) {
-                                                if (!turnCancel.get()) audioTrack.play()
-                                            }
-                                            JarvisSessionManager.onFirstAudioFramePlayed()
-                                            scope.launch(Dispatchers.Main) { current.onStart() }
-                                        }
                                         val now = System.currentTimeMillis()
                                         if (now - lastAmpMs >= 40L) {
                                             lastAmpMs = now
                                             McpState.setSpeakAmplitude(computeRms(merged, evenLen))
                                         }
                                         runCatching { cacheOut?.write(merged, 0, evenLen) }
-                                        if (!turnCancel.get()) {
-                                            var off = 0
-                                            while (off < evenLen && !turnCancel.get() && turnEpochCounter.get() == epoch) {
-                                                val w = audioTrack.write(merged, off, evenLen - off, AudioTrack.WRITE_NON_BLOCKING)
-                                                if (w > 0) {
-                                                    off += w
-                                                    totalBytesWritten += w
-                                                } else if (w == 0) {
-                                                    Thread.sleep(3L)
-                                                } else {
-                                                    break
-                                                }
-                                            }
-                                        }
+                                        writePcmToTrack(audioTrack, merged, evenLen, current)
                                     }
                                 }
                             }
 
-                            // 1) Try persistent single-context Cartesia Sonic 3.6 WebSocket continuation
-                            //    (streams all follow-up clauses on ONE context_id for seamless human prosody!)
                             val wsTurn = CartesiaWebSocketPool.openTurnSession(
                                 apiKey = cartesiaKey,
                                 voiceId = cartesiaVoiceId,
@@ -593,9 +579,8 @@ class NaturalVoicePipeline(
                             var ok = false
                             var singleClauseStreamed = true
                             if (wsTurn != null) {
-                                // Finish every split of the current reply before taking follow-ups.
                                 val initial = subChunks.drop(subIndex)
-                                val fallbackClauses = java.util.Collections.synchronizedList(initial.toMutableList())
+                                val fallbackClauses = Collections.synchronizedList(initial.toMutableList())
                                 val producerJob = scope.launch {
                                     for ((pIdx, part) in initial.withIndex()) {
                                         if (turnCancel.get() || turnEpochCounter.get() != epoch) return@launch
@@ -603,7 +588,7 @@ class NaturalVoicePipeline(
                                         if (!wsTurn.pushChunk("$part ", maxBufferDelayMs = bufDelay)) return@launch
                                     }
                                     while (!turnCancel.get() && turnEpochCounter.get() == epoch) {
-                                        val late = kotlinx.coroutines.withTimeoutOrNull(140L) {
+                                        val late = withTimeoutOrNull(140L) {
                                             ch.receiveCatching().getOrNull()
                                         } ?: break
                                         latestOnDone = late.onQueueDrained
@@ -625,7 +610,6 @@ class NaturalVoicePipeline(
                                 producerJob.cancel()
                                 producerJob.join()
 
-                                // If WS failed before emitting any audio, seamlessly fall back to HTTP/1.1 streaming
                                 if (!ok && !turnCancel.get() && turnEpochCounter.get() == epoch) {
                                     val snapshot = synchronized(fallbackClauses) { fallbackClauses.toList() }
                                     for (fbText in snapshot) {
@@ -646,7 +630,6 @@ class NaturalVoicePipeline(
                                     }
                                 }
                             } else {
-                                // 2) Seamless fallback to HTTP/1.1 Keep-Alive streaming bytes if WS unavailable
                                 ok = CartesiaTtsClient.streamPcmChunks(
                                     text = sub,
                                     apiKey = cartesiaKey,
@@ -675,7 +658,6 @@ class NaturalVoicePipeline(
                             }
 
                             if (!ok && !turnCancel.get()) {
-                                // One quick retry for transient mobile network blips during long narrations.
                                 kotlinx.coroutines.delay(250L)
                                 if (!turnCancel.get() && turnEpochCounter.get() == epoch) {
                                     ok = CartesiaTtsClient.streamPcmChunks(
@@ -700,7 +682,7 @@ class NaturalVoicePipeline(
                                 JarvisSessionManager.recordRequestFailure()
                                 break
                             }
-                            if (wsTurn != null) break // all remaining splits used this context
+                            if (wsTurn != null) break
                         }
                     }
 
@@ -725,16 +707,12 @@ class NaturalVoicePipeline(
                     }
                 }
             } finally {
-                val trk = track
-                synchronized(trackLock) {
-                    if (activeAudioTrack === trk) activeAudioTrack = null
-                }
-                if (trk != null && (turnCancel.get() || turnEpochCounter.get() != epoch)) {
-                    runCatching { VoiceDrain.interrupt(trk) }
-                }
-                runCatching { trk?.stop() }
-                runCatching { trk?.flush() }
-                runCatching { trk?.release() }
+                val trk = synchronized(trackLock) {
+                    val t = activeAudioTrack
+                    if (t === track) activeAudioTrack = null
+                    t
+                } ?: track
+                releaseTrackSafely(trk, interrupt = turnCancel.get() || turnEpochCounter.get() != epoch)
                 cloudVoices.release(turnCancel)
                 if (turnEpochCounter.get() == epoch) {
                     cloudPlaying.set(false)
@@ -747,7 +725,6 @@ class NaturalVoicePipeline(
                 }
             }
         }.also { job ->
-            // Also runs when the coroutine was cancelled before reaching its try/finally.
             job.invokeOnCompletion { cloudVoices.release(turnCancel) }
         }
     }
@@ -765,7 +742,7 @@ class NaturalVoicePipeline(
             sumSq += norm * norm
             i += 2
         }
-        return (kotlin.math.sqrt(sumSq / samples).toFloat() * 3.4f).coerceIn(0f, 1f)
+        return (sqrt(sumSq / samples).toFloat() * 3.4f).coerceIn(0f, 1f)
     }
 
     private fun dispatchNonCartesiaRoute(
@@ -782,7 +759,6 @@ class NaturalVoicePipeline(
         val localTtsUrl = AgentPrefs.getLocalTtsUrl(context)
         val hasLocalNeural = localTtsUrl.isNotBlank() && LocalNeuralTtsClient.isValidServerUrl(localTtsUrl)
 
-        // Never fall back to local Android TTS when a cloud API voice (Cartesia or Gemini) is connected.
         val apiConnected = isApiVoiceRoute(route) || isCloudVoiceLocked()
         if (!allowCloudNeural && !apiConnected) {
             fallbackTts.speak(clean, languageTag, onStart, onDone, preferInstantLocal = true)
@@ -901,8 +877,7 @@ class NaturalVoicePipeline(
             return@withContext
         }
         runCatching {
-            // Stop any active Cartesia AudioTrack or prior MediaPlayer so ZERO dual-audio overlap can occur!
-            stopPlayerAndTrack()
+            stopPlayerAndTrack(interruptTrack = true)
             fallbackTts.stop()
             val mp = MediaPlayer().apply {
                 setAudioAttributes(
@@ -972,8 +947,7 @@ class NaturalVoicePipeline(
             return@withContext
         }
         runCatching {
-            // Stop any active Cartesia AudioTrack or prior MediaPlayer so ZERO dual-audio overlap can occur!
-            stopPlayerAndTrack()
+            stopPlayerAndTrack(interruptTrack = true)
             fallbackTts.stop()
             val mp = MediaPlayer().apply {
                 setAudioAttributes(
