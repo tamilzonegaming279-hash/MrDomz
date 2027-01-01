@@ -38,13 +38,9 @@ import kotlin.math.sin
  *   - lumi         : Cosmic crystal nebula orb inside twin gold astrolabe rings & moon-gems
  *   - pulse        : Carbon-titanium hover mecha with samurai horns & hexagonal reactor core
  *
- * Professionalism & Pet-Physics Laws:
- * - Zero whole-body speaking vibration/pumping/sucking! When SPEAKING, every companion holds
- *   calmly on its ray-traced idle frame 0 while ONLY its pixel-locked live RMS neon equalizer
- *   mouth animates seamlessly inside the anti-reflective obsidian glass visor.
- * - Distinct per-character ambient aura waves, thinking radar/thought-dots/thruster flames,
- *   double-tap 360° celebratory spin + themed particle burst (hearts / stars / sparkles),
- *   drag shake-to-dizzy comedy reaction, sleep Zzz when paused, and smooth 3D Y-axis switch flip.
+ * Upgraded with:
+ * - Zero-alloc Holographic HUD overlay (rotating segmented arcs & tactical corner ticks)
+ * - Segmented neon Health / Brain-Link status bar with smooth interpolation
  */
 class JarvisRobotView(context: Context) : View(context) {
 
@@ -71,8 +67,6 @@ class JarvisRobotView(context: Context) : View(context) {
     )
 
     companion object {
-        // Every mouth coordinate is pixel-measured directly from frame 0 of assets/<id>/<id>_idle.webp
-        // and visually verified via all6_mouth_proof.png (zero eye overlap, zero smile peek!).
         val COMPANION_SPECS: Map<String, CompanionSpec> = mapOf(
             "aura" to CompanionSpec(
                 id = "aura",
@@ -167,8 +161,6 @@ class JarvisRobotView(context: Context) : View(context) {
             "think" to 12
         )
 
-        // Keep 512x512 Cycles+AgX HD hero stills for EVERY state (idle/listen/think/happy/wave) so
-        // large Home (256dp) & Live-Call (276dp) screens stay RAZOR-SHARP 100% of the time (~1.5MB RAM/char)!
         private val heroCache by lazy { LruCache<String, Bitmap>(24) }
         private val HERO_STATES = listOf("idle", "listen", "think", "happy", "wave")
         private val decodeLock = Any()
@@ -180,7 +172,6 @@ class JarvisRobotView(context: Context) : View(context) {
             return if (COMPANION_SPECS.containsKey(clean)) clean else "aura"
         }
 
-        // Keep at most 2 companions' decoded sprite strips in RAM (lean on mobile devices, no manual recycle races).
         private val sheetCache by lazy { LruCache<String, Map<String, Pair<Bitmap, Int>>>(2) }
 
         internal suspend fun warmAura(context: Context): Boolean = warmCharacter(context, "aura") != null
@@ -233,8 +224,6 @@ class JarvisRobotView(context: Context) : View(context) {
             breatheWave: Float,
             isLoadingProgress: Boolean = false
         ): Float {
-            // Professionalism rule: body stays calm & rock-steady while speaking.
-            // Only the mouth/equalizer animates with voice loudness — never pump the whole body!
             val subtleBreathe = breatheWave * 0.008f
             return when {
                 isLoadingProgress -> (1.02f + subtleBreathe)
@@ -250,7 +239,6 @@ class JarvisRobotView(context: Context) : View(context) {
     }
 
     init {
-        // MrDomz v3.3: Live 3D flip between Domz and built-in Nova (Siri)
         var mrdomzBaseCompanion = "pulse"
         var mrdomzLastAppliedPersona: ai.skydive.agent.core.ActivePersona? = null
         ai.skydive.agent.core.MrDomzLiveSpeaker.registerPersonaListener { persona ->
@@ -279,7 +267,7 @@ class JarvisRobotView(context: Context) : View(context) {
     private var shakeFlipCount = 0
     private var lastShakeAtSec = 0f
     private var lastIdleTrickAtSec = 6.5f
-    private var activeIdleTrick = 0 // 0=none, 1=mini-hop, 2=peek-tilt
+    private var activeIdleTrick = 0
 
     // Fixed particle pool (sparkles / Zzz / pink hearts) — zero per-frame allocations!
     private val pCount = 14
@@ -289,7 +277,7 @@ class JarvisRobotView(context: Context) : View(context) {
     private val pVY = FloatArray(pCount)
     private val pLife = FloatArray(pCount)
     private val pMax = FloatArray(pCount)
-    private val pKind = IntArray(pCount) // 0=sparkle, 1=Z, 2=heart
+    private val pKind = IntArray(pCount)
     private var pNext = 0
     private var nextSleepZSec = 0f
 
@@ -311,6 +299,13 @@ class JarvisRobotView(context: Context) : View(context) {
     private val haloArcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
+    }
+    private val holoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val hudBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
     }
     private val progressTrackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -338,6 +333,12 @@ class JarvisRobotView(context: Context) : View(context) {
     private var deepProgressPercent: Int? = null
     private var deepProgressLabel: String = ""
     private var smoothProgressPercent: Float = 0f
+
+    // Holographic HUD & Health Bar controls
+    private var showHoloOverlay: Boolean = true
+    private var showHealthBar: Boolean = true
+    private var customHealthLevel: Float? = null
+    private var smoothHealthLevel: Float = 1f
 
     private var smoothAudioLevel: Float = 0f
     private var smoothScale: Float = 1.0f
@@ -419,6 +420,10 @@ class JarvisRobotView(context: Context) : View(context) {
                 smoothProgressPercent = 0f
             }
 
+            val targetHealth = customHealthLevel
+                ?: if (ai.skydive.agent.service.McpState.brainLive.value) 1.0f else 0.18f
+            smoothHealthLevel += (targetHealth - smoothHealthLevel) * (1f - exp(-dt * 10f))
+
             val rawLevel = when {
                 mode == AgentMode.PAUSE -> 0f
                 orbState == VoiceOrbState.SPEAKING -> {
@@ -437,7 +442,7 @@ class JarvisRobotView(context: Context) : View(context) {
             val desiredSway = when {
                 mode == AgentMode.PAUSE -> 0f
                 loopTimeSec < tempMoodUntilSec && tempMood == "dizzy" -> sin(loopTimeSec * 16f) * 9.5f
-                orbState == VoiceOrbState.SPEAKING -> sin(loopTimeSec * 1.15f) * 1.15f // calm dignified sway — NO voice shake!
+                orbState == VoiceOrbState.SPEAKING -> sin(loopTimeSec * 1.15f) * 1.15f
                 orbState == VoiceOrbState.LISTENING -> 2.2f + sin(loopTimeSec * 1.3f) * 0.9f
                 orbState == VoiceOrbState.THINKING -> (if (characterId == "aero") -8.0f else -3.5f) + sin(loopTimeSec * 1.2f) * 1.8f
                 activeIdleTrick == 2 -> sin(loopTimeSec * 4.5f) * 6.5f
@@ -445,7 +450,6 @@ class JarvisRobotView(context: Context) : View(context) {
             } + dragLean * 10.5f
             smoothSwayDeg += (desiredSway - smoothSwayDeg) * (1f - exp(-dt * 9f))
 
-            // Step particle pool
             for (i in 0 until pCount) {
                 if (pLife[i] <= 0f) continue
                 pLife[i] -= dt
@@ -462,7 +466,6 @@ class JarvisRobotView(context: Context) : View(context) {
                 spawnParticle(1, 0.24f, -0.34f, 0.12f, -0.26f, 2.2f)
                 nextSleepZSec = loopTimeSec + 1.4f
             }
-            // Gentle spontaneous living-pet curiosity micro-tricks while idle
             if (mode != AgentMode.PAUSE && orbState == VoiceOrbState.IDLE && loopTimeSec >= lastIdleTrickAtSec) {
                 activeIdleTrick = if (activeIdleTrick == 0) (if (((loopTimeSec * 10).toInt() % 2) == 0) 2 else 1) else 0
                 lastIdleTrickAtSec = loopTimeSec + if (activeIdleTrick == 0) 7.5f else 1.4f
@@ -510,7 +513,6 @@ class JarvisRobotView(context: Context) : View(context) {
         }
     }
 
-    /** Silky 3D Y-axis edge-flip transition when switching characters from the floating ‹ › arrows! */
     fun switchCharacterSmooth(newId: String, label: String = "") {
         val clean = normalizeId(newId)
         switchAnimator?.cancel()
@@ -553,7 +555,6 @@ class JarvisRobotView(context: Context) : View(context) {
         }
     }
 
-    /** Playful 360° celebratory spin + themed particle burst + pop chip across ALL 6 companions! */
     fun triggerSpinCelebrate() {
         val spec = COMPANION_SPECS[characterId] ?: COMPANION_SPECS.getValue("aura")
         tempMood = "happy"
@@ -580,7 +581,6 @@ class JarvisRobotView(context: Context) : View(context) {
         }
     }
 
-    /** Gemmy expression-system trigger: brief mood reaction without any persistent caption bar. */
     fun triggerMood(mood: String, durationMs: Long = 1400L) {
         val spec = COMPANION_SPECS[characterId] ?: COMPANION_SPECS.getValue("aura")
         tempMood = mood.trim().lowercase()
@@ -597,6 +597,24 @@ class JarvisRobotView(context: Context) : View(context) {
     fun setShowStatusJewel(show: Boolean) {
         if (showStatusJewel == show) return
         showStatusJewel = show
+        invalidate()
+    }
+
+    /** Optional override for the segmented neon health bar (pass null to auto-track brainLive). */
+    fun setHealthLevel(level: Float?) {
+        customHealthLevel = level?.coerceIn(0f, 1f)
+        invalidate()
+    }
+
+    fun setHoloOverlayEnabled(enabled: Boolean) {
+        if (showHoloOverlay == enabled) return
+        showHoloOverlay = enabled
+        invalidate()
+    }
+
+    fun setHealthBarEnabled(enabled: Boolean) {
+        if (showHealthBar == enabled) return
+        showHealthBar = enabled
         invalidate()
     }
 
@@ -695,7 +713,6 @@ class JarvisRobotView(context: Context) : View(context) {
         }
     }
 
-    /** Sleek holographic collapse shutdown animation before quitting the service. */
     fun playQuitAnimation(onComplete: () -> Unit) {
         quitAnimator?.cancel()
         quitAnimator = ValueAnimator.ofFloat(0.01f, 1f).apply {
@@ -773,8 +790,6 @@ class JarvisRobotView(context: Context) : View(context) {
         val q = quitProgress.coerceIn(0f, 1f)
         val activeMood = if (t < tempMoodUntilSec) tempMood else ""
 
-        // Professionalism law: when SPEAKING, hold calmly on idle frame 0 — ZERO body pumping or frame jumps!
-        // Only the live RMS equalizer mouth animates smoothly inside the glass visor.
         val sheetKey = when {
             activeMood == "happy" -> "happy"
             activeMood == "wave" || greeting -> "wave"
@@ -788,7 +803,7 @@ class JarvisRobotView(context: Context) : View(context) {
         if (sheet.isRecycled) return
 
         val fps = when {
-            speaking && activeMood != "happy" && activeMood != "wave" -> 0f // rock-steady visor lock while speaking!
+            speaking && activeMood != "happy" && activeMood != "wave" -> 0f
             paused -> 0f
             sheetKey == "happy" || sheetKey == "wave" -> 20f
             sheetKey == "think" || sheetKey == "listen" -> 16f
@@ -818,8 +833,11 @@ class JarvisRobotView(context: Context) : View(context) {
             else -> spec.accentB
         }
 
-        // 1. Sleek tapered energy waves & signature thinking halos (NO boring permanent static ring!)
+        // 1. Sleek tapered energy waves, signature thinking halos & Holographic HUD overlay
         if (q == 0f && !paused) {
+            if (showHoloOverlay && !minimalFloating) {
+                drawHolographicOverlay(canvas, cx, cy, auraR, t, accentA, accentB, speaking || listening || thinking)
+            }
             if (pctActive != null) {
                 val rr = auraR * 1.12f
                 progressTrackPaint.strokeWidth = 2.6f * density
@@ -867,7 +885,6 @@ class JarvisRobotView(context: Context) : View(context) {
                     }
                 }
             }
-            // Signature Pulse glowing ion thruster jet plume underneath its hover ring!
             if (spec.hasThrusterFlame) {
                 val flicker = 0.72f + 0.28f * sin(t * 22f)
                 eyeGlowPaint.color = withAlpha(if (thinking) spec.accentB else spec.accentA, (145 * flicker).toInt())
@@ -886,7 +903,6 @@ class JarvisRobotView(context: Context) : View(context) {
         val greetTilt = if (greeting) sin(g * 3f * PI.toFloat()) * (1f - g) * 5.2f else 0f
         val tiltDeg = (if (speaking && activeMood != "dizzy") sin(t * 1.15f) * 1.0f else smoothSwayDeg * 0.25f) + dragLean * 12f + greetTilt + spinDegCelebrate
 
-        // Large in-app views (Home 256dp, Live Call 276dp, >= 280px) AND speaking lock ALWAYS use crisp 512x512 HD hero stills!
         val heroKeyName = if (speaking && activeMood != "happy" && activeMood != "wave") "idle" else sheetKey
         val heroBmp = heroCache.get(heroKey(characterId, heroKeyName))?.takeIf { !it.isRecycled }
             ?: heroCache.get(heroKey(characterId, "idle"))?.takeIf { !it.isRecycled }
@@ -904,7 +920,6 @@ class JarvisRobotView(context: Context) : View(context) {
             canvas.drawBitmap(sheet, srcRect, drawRect, bitmapPaint)
         }
 
-        // Seamless obsidian mask + live RMS neon equalizer mouth ONLY on locked idle frame 0!
         if (speaking && !paused && q == 0f && sheetKey == "idle") {
             val mx = spriteSize * spec.mouthX
             val my = spriteSize * spec.mouthY
@@ -977,7 +992,7 @@ class JarvisRobotView(context: Context) : View(context) {
             }
         }
 
-        // 5. Whisper-brief auto-hiding expression pop-chip (zero persistent top caption bar!)
+        // 5. Whisper-brief auto-hiding expression pop-chip
         if (greeting && g < 0.88f && q == 0f && greetText.isNotBlank()) {
             val popAlpha = when {
                 g < 0.16f -> g / 0.16f
@@ -1004,6 +1019,11 @@ class JarvisRobotView(context: Context) : View(context) {
             chipTextPaint.color = Color.WHITE
         }
 
+        // 6. Segmented neon Health / Brain-Link bar beneath the companion
+        if (showHealthBar && !minimalFloating && q == 0f) {
+            drawHealthBar(canvas, cx, h - 6.5f * density, minOf(w, h) * 0.44f, smoothHealthLevel, accentA, accentB, t)
+        }
+
         if (showStatusJewel && q == 0f) {
             val jewelR = 4.2f * density
             val jx = cx + auraR * 0.82f
@@ -1014,6 +1034,93 @@ class JarvisRobotView(context: Context) : View(context) {
         }
 
         if (saveAll >= 0) canvas.restoreToCount(saveAll)
+    }
+
+    /** Zero-alloc holographic HUD arcs + subtle rotating tick marks around the companion. */
+    private fun drawHolographicOverlay(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        auraR: Float,
+        t: Float,
+        accentA: Int,
+        accentB: Int,
+        isActive: Boolean
+    ) {
+        val baseAlpha = if (isActive) 135 else 65
+        val outerR = auraR * 1.18f
+        val innerR = auraR * 1.07f
+
+        // Outer slow-rotating segmented arcs
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.rotate((t * (if (isActive) 28f else 10f)) % 360f)
+        holoPaint.strokeWidth = 1.4f * density
+        holoPaint.color = withAlpha(accentA, baseAlpha)
+        tmpRect.set(-outerR, -outerR, outerR, outerR)
+        for (i in 0 until 4) {
+            canvas.drawArc(tmpRect, i * 90f + 12f, 42f, false, holoPaint)
+        }
+        canvas.restore()
+
+        // Inner counter-rotating subtle tick ring
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.rotate((-t * (if (isActive) 18f else 6f)) % 360f)
+        holoPaint.strokeWidth = 1.1f * density
+        holoPaint.color = withAlpha(accentB, (baseAlpha * 0.72f).toInt())
+        val tickLen = 3.2f * density
+        for (i in 0 until 12) {
+            val angleRad = (i * 30.0) * (PI / 180.0)
+            val cosA = cos(angleRad).toFloat()
+            val sinA = sin(angleRad).toFloat()
+            canvas.drawLine(
+                cosA * innerR,
+                sinA * innerR,
+                cosA * (innerR + tickLen),
+                sinA * (innerR + tickLen),
+                holoPaint
+            )
+        }
+        canvas.restore()
+    }
+
+    /** Sleek segmented holographic health / brain-link bar beneath the companion. */
+    private fun drawHealthBar(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        barWidth: Float,
+        healthLevel: Float,
+        accentA: Int,
+        accentB: Int,
+        t: Float
+    ) {
+        val segments = 8
+        val gap = 2.6f * density
+        val segW = (barWidth - gap * (segments - 1)) / segments
+        val segH = 3.0f * density
+        val startX = cx - barWidth * 0.5f
+        val topY = cy - segH * 0.5f
+        val clamped = healthLevel.coerceIn(0f, 1f)
+        val activeCount = (clamped * segments).toInt().coerceIn(0, segments)
+        val barColor = when {
+            clamped <= 0.25f -> 0xFFEF4444.toInt()
+            clamped <= 0.55f -> accentB
+            else -> accentA
+        }
+        val pulse = 0.85f + 0.15f * sin(t * 4.2f)
+
+        for (i in 0 until segments) {
+            val sx = startX + i * (segW + gap)
+            tmpRect.set(sx, topY, sx + segW, topY + segH)
+            if (i < activeCount) {
+                hudBarPaint.color = withAlpha(barColor, (220 * pulse).toInt().coerceIn(120, 255))
+            } else {
+                hudBarPaint.color = Color.argb(55, 148, 163, 184)
+            }
+            canvas.drawRoundRect(tmpRect, segH * 0.5f, segH * 0.5f, hudBarPaint)
+        }
     }
 
     private fun drawVoiceEqMouth(canvas: Canvas, botSize: Float, mouthY: Float, t: Float, accentColor: Int, bars: Int = 5) {
