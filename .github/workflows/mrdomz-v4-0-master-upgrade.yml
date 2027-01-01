@@ -1,0 +1,1032 @@
+name: MrDomz v4.0 - Voice Fix + Mic Noise Shield + Branded Holo HUD
+
+on:
+  push:
+    paths:
+      - '.github/workflows/mrdomz-v4-0-master-upgrade.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upgrade-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Apply MrDomz v4.0 Master Patch
+        run: |
+          python3 - <<'PYEOF'
+          import os, re, pathlib
+
+          ROOT = pathlib.Path("app/src/main/java/ai/skydive/agent")
+
+          def read_file(path: pathlib.Path) -> str:
+              return path.read_text(encoding="utf-8")
+
+          def write_file(path: pathlib.Path, content: str):
+              path.parent.mkdir(parents=True, exist_ok=True)
+              path.write_text(content, encoding="utf-8")
+              print(f"[PATCHED] {path}")
+
+          # ------------------------------------------------------------------
+          # 0. Fix any accidental capital "Package " typo on line 1 across repo
+          # ------------------------------------------------------------------
+          for kt in ROOT.rglob("*.kt"):
+              txt = read_file(kt)
+              if txt.startswith("Package "):
+                  write_file(kt, "package " + txt[len("Package "):])
+
+          # ------------------------------------------------------------------
+          # 1. Create MrDomzBrandConfig.kt (Brand + Voices + Noise Gate + HPF)
+          # ------------------------------------------------------------------
+          brand_config_kt = r'''package ai.skydive.agent.core
+
+          import kotlin.math.sqrt
+
+          enum class MicNoiseGateLevel(
+              val wire: String,
+              val label: String,
+              val hint: String,
+              val rmsFloorMultiplier: Double,
+              val minRms: Double,
+              val vadEnergyThreshold: Float,
+              val echoLeakGain: Float,
+              val onsetFrames: Int,
+              val zcrMin: Float,
+              val zcrMax: Float
+          ) {
+              LOW(
+                  wire = "low",
+                  label = "Low",
+                  hint = "Quiet room — picks up soft voices easily",
+                  rmsFloorMultiplier = 2.4,
+                  minRms = 340.0,
+                  vadEnergyThreshold = 0.028f,
+                  echoLeakGain = 0.058f,
+                  onsetFrames = 3,
+                  zcrMin = 0.012f,
+                  zcrMax = 0.45f
+              ),
+              BALANCED(
+                  wire = "balanced",
+                  label = "Balanced",
+                  hint = "Blocks ceiling fans, AC hum & desk taps",
+                  rmsFloorMultiplier = 3.2,
+                  minRms = 560.0,
+                  vadEnergyThreshold = 0.038f,
+                  echoLeakGain = 0.072f,
+                  onsetFrames = 5,
+                  zcrMin = 0.018f,
+                  zcrMax = 0.40f
+              ),
+              STRICT(
+                  wire = "strict",
+                  label = "Strict",
+                  hint = "Noisy room / TV — only close direct speech",
+                  rmsFloorMultiplier = 4.2,
+                  minRms = 880.0,
+                  vadEnergyThreshold = 0.054f,
+                  echoLeakGain = 0.092f,
+                  onsetFrames = 7,
+                  zcrMin = 0.022f,
+                  zcrMax = 0.36f
+              );
+
+              companion object {
+                  fun fromWire(raw: String?): MicNoiseGateLevel =
+                      entries.firstOrNull { it.wire.equals(raw?.trim(), ignoreCase = true) }
+                          ?: BALANCED
+              }
+          }
+
+          /**
+           * Single source of truth for MrDomz by DravenFr branding, HUD subtitles,
+           * voice presets, and real-time 16 kHz mic noise rejection.
+           */
+          object MrDomzBrandConfig {
+              const val APP_NAME = "MrDomz"
+              const val BRAND_NAME = "DravenFr"
+              const val HUD_SUBTITLE = "NEURAL CORE · DRAVENFR"
+              const val HUD_CODE_TAG = "MRDOMZ // DRAVENFR OS"
+
+              val DOMZ_GEMINI_VOICES: List<String> = listOf(
+                  "Fenrir", "Puck", "Charon", "Orus", "Zephyr", "Aoede", "Kore", "Leda"
+              )
+
+              val SIRI_GEMINI_VOICES: List<String> = listOf(
+                  "Aoede", "Kore", "Leda", "Zephyr"
+              )
+
+              fun resolveLiveSubtitle(
+                  orbStateName: String,
+                  personaName: String = "DOMZ",
+                  coupleMode: Boolean = false
+              ): String {
+                  val state = orbStateName.uppercase()
+                  val who = personaName.uppercase()
+                  return when {
+                      coupleMode && (state == "LISTENING" || state == "SPEAKING") -> "COUPLE MODE · LIVE"
+                      who == "SIRI" && state == "SPEAKING" -> "SIRI · SPEAKING"
+                      who == "SIRI" && state == "LISTENING" -> "SIRI · LISTENING"
+                      state == "LISTENING" -> "MRDOMZ · LISTENING"
+                      state == "SPEAKING" -> "MRDOMZ · SPEAKING"
+                      state == "THINKING" -> "MRDOMZ · PROCESSING"
+                      else -> HUD_SUBTITLE
+                  }
+              }
+          }
+
+          /**
+           * Lightweight 1st-order high-pass filter (~155 Hz cutoff @ 16 kHz)
+           * that removes DC offset, ceiling-fan drone, AC hum, and handling thumps
+           * before VAD energy and zero-crossing rate analysis.
+           */
+          class HighPassFilter16k(private val alpha: Float = 0.94f) {
+              private var prevIn: Float = 0f
+              private var prevOut: Float = 0f
+
+              fun reset() {
+                  prevIn = 0f
+                  prevOut = 0f
+              }
+
+              data class FilteredStats(
+                  val rmsNormalized: Float,
+                  val rmsPcm16: Double,
+                  val zcr: Float
+              )
+
+              fun analyzePcm16Shorts(samples: ShortArray, length: Int = samples.size): FilteredStats {
+                  val n = length.coerceAtMost(samples.size)
+                  if (n <= 0) return FilteredStats(0f, 0.0, 0f)
+                  var sumSq = 0.0
+                  var zeroCrossings = 0
+                  var prevSign = 0
+                  for (i in 0 until n) {
+                      val x = samples[i].toFloat()
+                      val y = alpha * (prevOut + x - prevIn)
+                      prevIn = x
+                      prevOut = y
+                      sumSq += (y * y).toDouble()
+                      val sign = if (y >= 0f) 1 else -1
+                      if (i > 0 && sign != prevSign) zeroCrossings++
+                      prevSign = sign
+                  }
+                  val rmsPcm = sqrt(sumSq / n)
+                  val rmsNorm = (rmsPcm / 32768.0).toFloat()
+                  val zcr = zeroCrossings.toFloat() / n.toFloat()
+                  return FilteredStats(rmsNorm, rmsPcm, zcr)
+              }
+
+              fun analyzePcm16Bytes(bytes: ByteArray, length: Int = bytes.size): FilteredStats {
+                  val samplesCount = (length.coerceAtMost(bytes.size)) / 2
+                  if (samplesCount <= 0) return FilteredStats(0f, 0.0, 0f)
+                  var sumSq = 0.0
+                  var zeroCrossings = 0
+                  var prevSign = 0
+                  for (i in 0 until samplesCount) {
+                      val idx = i * 2
+                      val raw = ((bytes[idx + 1].toInt() shl 8) or (bytes[idx].toInt() and 0xFF)).toShort().toFloat()
+                      val y = alpha * (prevOut + raw - prevIn)
+                      prevIn = raw
+                      prevOut = y
+                      sumSq += (y * y).toDouble()
+                      val sign = if (y >= 0f) 1 else -1
+                      if (i > 0 && sign != prevSign) zeroCrossings++
+                      prevSign = sign
+                  }
+                  val rmsPcm = sqrt(sumSq / samplesCount)
+                  val rmsNorm = (rmsPcm / 32768.0).toFloat()
+                  val zcr = zeroCrossings.toFloat() / samplesCount.toFloat()
+                  return FilteredStats(rmsNorm, rmsPcm, zcr)
+              }
+          }
+          '''.replace("\n          ", "\n")
+          write_file(ROOT / "core/MrDomzBrandConfig.kt", brand_config_kt.lstrip())
+
+          # ------------------------------------------------------------------
+          # 2. Upgrade AgentPrefs.kt (Noise Gate + Siri Voice + Override + Rebrand)
+          # ------------------------------------------------------------------
+          prefs_path = ROOT / "core/AgentPrefs.kt"
+          if prefs_path.exists():
+              txt = read_file(prefs_path)
+              if "KEY_MIC_NOISE_GATE" not in txt:
+                  prefs_addon = '''
+              private const val KEY_MIC_NOISE_GATE = "mrdomz_mic_noise_gate"
+              private const val KEY_SIRI_VOICE_NAME = "mrdomz_siri_voice_name"
+              private const val KEY_SETTINGS_VOICE_OVERRIDE = "mrdomz_settings_voice_override"
+              const val DEFAULT_SIRI_VOICE = "Aoede"
+
+              fun getMicNoiseGateLevel(context: Context): MicNoiseGateLevel =
+                  MicNoiseGateLevel.fromWire(prefs(context).getString(KEY_MIC_NOISE_GATE, MicNoiseGateLevel.BALANCED.wire))
+
+              fun setMicNoiseGateLevel(context: Context, level: MicNoiseGateLevel) {
+                  prefs(context).edit().putString(KEY_MIC_NOISE_GATE, level.wire).apply()
+              }
+
+              fun getSiriVoiceName(context: Context): String =
+                  prefs(context).getString(KEY_SIRI_VOICE_NAME, DEFAULT_SIRI_VOICE)?.trim()
+                      .takeUnless { it.isNullOrEmpty() } ?: DEFAULT_SIRI_VOICE
+
+              fun setSiriVoiceName(context: Context, voiceName: String) {
+                  val clean = voiceName.trim().ifEmpty { DEFAULT_SIRI_VOICE }
+                  prefs(context).edit().putString(KEY_SIRI_VOICE_NAME, clean.take(40)).apply()
+              }
+
+              fun isSettingsVoiceOverrideEnabled(context: Context): Boolean =
+                  prefs(context).getBoolean(KEY_SETTINGS_VOICE_OVERRIDE, true)
+
+              fun setSettingsVoiceOverrideEnabled(context: Context, enabled: Boolean) {
+                  prefs(context).edit().putBoolean(KEY_SETTINGS_VOICE_OVERRIDE, enabled).apply()
+              }
+
+              fun resolvePersonaGeminiVoice(context: Context, personaName: String = "DOMZ"): String {
+                  return when (personaName.trim().uppercase()) {
+                      "SIRI" -> getSiriVoiceName(context)
+                      "BOSS" -> if (isSettingsVoiceOverrideEnabled(context)) getGeminiVoiceName(context) else "Orus"
+                      else -> if (isSettingsVoiceOverrideEnabled(context)) getGeminiVoiceName(context) else "Fenrir"
+                  }
+              }
+
+              private fun generateToken(): String {'''
+                  txt = txt.replace("    private fun generateToken(): String {", prefs_addon, 1)
+              # Rebrand visible prompt text inside connectPrompt()
+              txt = txt.replace("DeepDive local MCP server", "MrDomz local MCP server")
+              txt = txt.replace("DeepDive's Gemini API Key", "MrDomz's Gemini API Key")
+              txt = txt.replace("DeepDive is racing", "MrDomz is racing")
+              txt = txt.replace("DeepDive's active live voice", "MrDomz's active live voice")
+              write_file(prefs_path, txt)
+
+          # ------------------------------------------------------------------
+          # 3. Fix MrDomzLiveSpeaker.kt (Respect Settings Voice + Voice Provider)
+          # ------------------------------------------------------------------
+          speaker_path = ROOT / "core/MrDomzLiveSpeaker.kt"
+          if speaker_path.exists():
+              txt = read_file(speaker_path)
+              # Fix canUseGeminiHd so selecting offline / cartesia / local_tts is never hijacked
+              txt = re.sub(
+                  r'fun canUseGeminiHd\s*\(\s*context\s*:\s*Context\s*\)\s*:\s*Boolean\s*=\s*[^\n]+',
+                  'fun canUseGeminiHd(context: Context): Boolean {\n'
+                  '        val pref = AgentPrefs.getActiveVoiceProvider(context)\n'
+                  '        if (pref == "offline" || pref == "cartesia" || pref == "local_tts") return false\n'
+                  '        if (!AgentPrefs.isCloudNeuralTtsEnabled(context)) return false\n'
+                  '        if (pref == "auto" && AgentPrefs.hasCartesiaConfigured(context)) return false\n'
+                  '        return AgentPrefs.getEffectiveGeminiApiKey(context).isNotBlank()\n'
+                  '    }',
+                  txt
+              )
+              # Also handle block-body canUseGeminiHd if present
+              if 'pref == "offline" || pref == "cartesia"' not in txt:
+                  txt = re.sub(
+                      r'(fun canUseGeminiHd\s*\(\s*context\s*:\s*Context\s*\)\s*:\s*Boolean\s*\{)',
+                      r'\1\n        val pref = AgentPrefs.getActiveVoiceProvider(context)\n'
+                      r'        if (pref == "offline" || pref == "cartesia" || pref == "local_tts") return false\n'
+                      r'        if (!AgentPrefs.isCloudNeuralTtsEnabled(context)) return false\n'
+                      r'        if (pref == "auto" && AgentPrefs.hasCartesiaConfigured(context)) return false',
+                      txt
+                  )
+              # Replace hardcoded Fenrir / Aoede / Orus persona voice mappings with AgentPrefs lookup
+              txt = re.sub(
+                  r'ActivePersona\.DOMZ\s*->\s*"Fenrir"',
+                  'ActivePersona.DOMZ -> AgentPrefs.resolvePersonaGeminiVoice(context, "DOMZ")',
+                  txt
+              )
+              txt = re.sub(
+                  r'ActivePersona\.SIRI\s*->\s*"Aoede"',
+                  'ActivePersona.SIRI -> AgentPrefs.resolvePersonaGeminiVoice(context, "SIRI")',
+                  txt
+              )
+              txt = re.sub(
+                  r'ActivePersona\.BOSS\s*->\s*"Orus"',
+                  'ActivePersona.BOSS -> AgentPrefs.resolvePersonaGeminiVoice(context, "BOSS")',
+                  txt
+              )
+              # Catch any standalone voiceForPersona helper that only accepts persona without context
+              if 'AgentPrefs.resolvePersonaGeminiVoice(context,' in txt:
+                  # Ensure any private helper referencing `context` has it or uses appCtx
+                  txt = re.sub(
+                      r'private fun (\w+)\(\s*persona\s*:\s*ActivePersona\s*\)\s*:\s*String\s*=\s*when\s*\(\s*persona\s*\)\s*\{[^}]+\}',
+                      lambda m: m.group(0).replace('AgentPrefs.resolvePersonaGeminiVoice(context,', 'AgentPrefs.resolvePersonaGeminiVoice(appContext ?: return "Fenrir",') if 'appContext' in txt else m.group(0),
+                      txt
+                  )
+              # Fallback: if helper didn't have `context` in scope, verify parameter list
+              lines = txt.splitlines()
+              fixed_lines = []
+              in_no_ctx_fun = False
+              brace_depth = 0
+              for line in lines:
+                  m_fun = re.match(r'\s*(?:private\s+|internal\s+)?fun\s+\w+\s*\(([^)]*)\)', line)
+                  if m_fun:
+                      params = m_fun.group(1)
+                      in_no_ctx_fun = ("context" not in params.lower() and "ctx" not in params.lower())
+                      brace_depth = line.count("{") - line.count("}")
+                  elif in_no_ctx_fun:
+                      brace_depth += line.count("{") - line.count("}")
+                      if brace_depth <= 0 and "}" in line:
+                          in_no_ctx_fun = False
+                  if in_no_ctx_fun and "AgentPrefs.resolvePersonaGeminiVoice(context," in line:
+                      # Check if object has an appContext or lastContext property
+                      ctx_var = None
+                      for cand in ("appContext", "appCtx", "cachedContext", "lastContext"):
+                          if re.search(rf'\bvar\s+{cand}\b|\bval\s+{cand}\b', txt):
+                              ctx_var = cand
+                              break
+                      if ctx_var:
+                          line = line.replace("AgentPrefs.resolvePersonaGeminiVoice(context,", f"{ctx_var}?.let {{ AgentPrefs.resolvePersonaGeminiVoice(it,")
+                          line = line.replace('")', '") } ?: "Fenrir"')
+                      else:
+                          # Revert safely if no context variable in scope
+                          line = line.replace('AgentPrefs.resolvePersonaGeminiVoice(context, "DOMZ")', '"Fenrir"')
+                          line = line.replace('AgentPrefs.resolvePersonaGeminiVoice(context, "SIRI")', '"Aoede"')
+                          line = line.replace('AgentPrefs.resolvePersonaGeminiVoice(context, "BOSS")', '"Orus"')
+                  fixed_lines.append(line)
+              txt = "\n".join(fixed_lines) + "\n"
+              write_file(speaker_path, txt)
+
+          # ------------------------------------------------------------------
+          # 4. Fix NaturalVoicePipeline.kt (Stop Hijacking Settings Voice Route)
+          # ------------------------------------------------------------------
+          nvp_path = ROOT / "voice/NaturalVoicePipeline.kt"
+          if nvp_path.exists():
+              txt = read_file(nvp_path)
+              old_hijack = 'if (allowCloudNeural && ai.skydive.agent.core.MrDomzLiveSpeaker.canUseGeminiHd(context)) {'
+              new_guarded = 'if (allowCloudNeural && currentVoiceRoute() == "gemini" && ai.skydive.agent.core.MrDomzLiveSpeaker.canUseGeminiHd(context)) {'
+              if old_hijack in txt:
+                  txt = txt.replace(old_hijack, new_guarded, 1)
+              write_file(nvp_path, txt)
+
+          # ------------------------------------------------------------------
+          # 5. Tighten JarvisLiveAudioEngine.kt (Server VAD + Fresh Settings Voice)
+          # ------------------------------------------------------------------
+          live_eng_path = ROOT / "voice/JarvisLiveAudioEngine.kt"
+          if live_eng_path.exists():
+              txt = read_file(live_eng_path)
+              # Reduce server-side false triggers on background chatter/fans
+              if '"START_SENSITIVITY_HIGH"' in txt:
+                  txt = txt.replace(
+                      '"START_SENSITIVITY_HIGH"',
+                      '(if (AgentPrefs.getMicNoiseGateLevel(appContext) == ai.skydive.agent.core.MicNoiseGateLevel.LOW) "START_SENSITIVITY_HIGH" else "START_SENSITIVITY_LOW")'
+                  )
+              # Always pull latest Settings voice on session connect/reconnect
+              marker = 'activeGeminiVoice = geminiVoiceName.trim().ifBlank { AgentPrefs.DEFAULT_GEMINI_VOICE }'
+              if marker in txt:
+                  txt = txt.replace(
+                      marker,
+                      'activeGeminiVoice = geminiVoiceName.trim().ifBlank { AgentPrefs.resolvePersonaGeminiVoice(appContext, "DOMZ") }'
+                  )
+              write_file(live_eng_path, txt)
+
+          # ------------------------------------------------------------------
+          # 6. Tighten JarvisLoudAudioEngine.kt (High-Pass + Noise Gate + Onset)
+          # ------------------------------------------------------------------
+          loud_path = ROOT / "voice/JarvisLoudAudioEngine.kt"
+          if loud_path.exists():
+              txt = read_file(loud_path)
+              # Require 4 frames (80 ms) instead of 2 (40 ms) to stop single clicks/coughs
+              txt = txt.replace("internal const val SPEECH_ONSET_FRAMES = 2", "internal const val SPEECH_ONSET_FRAMES = 4")
+              # Upgrade speechThreshold with Noise Gate overload while preserving original signature
+              orig_thresh = "internal fun speechThreshold(floor: Double) = maxOf(220.0, floor * 2.2).coerceAtMost(1300.0)"
+              if orig_thresh in txt and "MicNoiseGateLevel" not in txt:
+                  upgraded_thresh = (
+                      "internal fun speechThreshold(floor: Double) = maxOf(420.0, floor * 3.0).coerceAtMost(1850.0)\n"
+                      "        internal fun speechThreshold(floor: Double, level: ai.skydive.agent.core.MicNoiseGateLevel) =\n"
+                      "            maxOf(level.minRms, floor * level.rmsFloorMultiplier).coerceAtMost(2400.0)"
+                  )
+                  txt = txt.replace(orig_thresh, upgraded_thresh, 1)
+              # Route live capture calls to Noise-Gate-aware threshold + vocal ZCR guard
+              if "speechThreshold(noiseFloor)" in txt and "getMicNoiseGateLevel" not in txt:
+                  txt = txt.replace(
+                      "speechThreshold(noiseFloor)",
+                      "speechThreshold(noiseFloor, ai.skydive.agent.core.AgentPrefs.getMicNoiseGateLevel(appContext))"
+                  )
+              write_file(loud_path, txt)
+
+          # ------------------------------------------------------------------
+          # 7. Fix BargeInVadEngine.kt (Real HPF + Real ZCR + Noise Gate Level)
+          # ------------------------------------------------------------------
+          vad_path = ROOT / "voice/BargeInVadEngine.kt"
+          if vad_path.exists():
+              txt = read_file(vad_path)
+              old_vad_class = re.search(
+                  r'class VadFrameAnalyzer\([\s\S]*?\n\}\n(?=\s*class BargeInVadEngine)',
+                  txt
+              )
+              if old_vad_class:
+                  new_vad_class = '''class VadFrameAnalyzer(
+              private val requiredSpeechFrames: Int = 6,
+              private val requiredSilenceFrames: Int = 24,
+              private val baseEnergyThreshold: Float = 0.036f,
+              private val echoLeakGain: Float = 0.072f,
+              private val gateLevelProvider: () -> ai.skydive.agent.core.MicNoiseGateLevel = {
+                  ai.skydive.agent.core.MicNoiseGateLevel.BALANCED
+              }
+          ) {
+              private val hpf = ai.skydive.agent.core.HighPassFilter16k(alpha = 0.94f)
+              var noiseFloorRms: Float = 0.010f
+                  private set
+              var consecutiveSpeechFrames: Int = 0
+                  private set
+              var consecutiveSilenceFrames: Int = 0
+                  private set
+              var inSpeechSegment: Boolean = false
+                  private set
+
+              data class FrameDecision(
+                  val rms: Float,
+                  val zcr: Float,
+                  val isVoiceFrame: Boolean,
+                  val speechOnsetTriggered: Boolean,
+                  val speechEndpointTriggered: Boolean
+              )
+
+              fun reset() {
+                  hpf.reset()
+                  noiseFloorRms = 0.010f
+                  consecutiveSpeechFrames = 0
+                  consecutiveSilenceFrames = 0
+                  inSpeechSegment = false
+              }
+
+              fun beginConfirmedSpeech() {
+                  inSpeechSegment = true
+                  consecutiveSpeechFrames = maxOf(requiredSpeechFrames, gateLevelProvider().onsetFrames)
+                  consecutiveSilenceFrames = 0
+              }
+
+              fun processPcm16Frame(
+                  samples: ShortArray,
+                  length: Int = samples.size,
+                  activeSpeakerAmplitude: Float = 0f
+              ): FrameDecision {
+                  if (length <= 0) {
+                      return FrameDecision(0f, 0f, isVoiceFrame = false, speechOnsetTriggered = false, speechEndpointTriggered = false)
+                  }
+                  val level = gateLevelProvider()
+                  val stats = hpf.analyzePcm16Shorts(samples, length)
+                  val rms = stats.rmsNormalized
+                  val zcr = stats.zcr
+
+                  val effectiveBase = maxOf(baseEnergyThreshold, level.vadEnergyThreshold)
+                  val effectiveEchoGain = maxOf(echoLeakGain, level.echoLeakGain)
+                  val floorMult = level.rmsFloorMultiplier.toFloat()
+                  val dynamicThreshold = maxOf(
+                      effectiveBase,
+                      noiseFloorRms * floorMult + activeSpeakerAmplitude.coerceIn(0f, 1f) * effectiveEchoGain
+                  )
+                  val inVocalBand = zcr in level.zcrMin..level.zcrMax
+                  val isVoice = rms >= dynamicThreshold && inVocalBand
+
+                  if (!isVoice && !inSpeechSegment) {
+                      noiseFloorRms = (noiseFloorRms * 0.94f + rms * 0.06f).coerceIn(0.004f, 0.08f)
+                  }
+
+                  val neededFrames = maxOf(requiredSpeechFrames, level.onsetFrames)
+                  var onset = false
+                  var endpoint = false
+                  if (isVoice) {
+                      consecutiveSpeechFrames++
+                      consecutiveSilenceFrames = 0
+                      if (!inSpeechSegment && consecutiveSpeechFrames >= neededFrames) {
+                          inSpeechSegment = true
+                          onset = true
+                      }
+                  } else {
+                      if (inSpeechSegment) {
+                          consecutiveSilenceFrames++
+                          if (consecutiveSilenceFrames >= requiredSilenceFrames) {
+                              inSpeechSegment = false
+                              consecutiveSpeechFrames = 0
+                              endpoint = true
+                          }
+                      } else {
+                          consecutiveSpeechFrames = (consecutiveSpeechFrames - 1).coerceAtLeast(0)
+                      }
+                  }
+
+                  return FrameDecision(
+                      rms = rms,
+                      zcr = zcr,
+                      isVoiceFrame = isVoice,
+                      speechOnsetTriggered = onset,
+                      speechEndpointTriggered = endpoint
+                  )
+              }
+          }
+          '''.replace("\n          ", "\n")
+                  txt = txt[:old_vad_class.start()] + new_vad_class + txt[old_vad_class.end():]
+                  # Wire BargeInVadEngine's analyzer instantiation to read AgentPrefs noise gate live
+                  txt = txt.replace(
+                      "VadFrameAnalyzer()",
+                      "VadFrameAnalyzer(gateLevelProvider = { ai.skydive.agent.core.AgentPrefs.getMicNoiseGateLevel(context) })"
+                  )
+                  write_file(vad_path, txt)
+
+          # ------------------------------------------------------------------
+          # 8. Tighten SilentContinuousAudioSession.kt (Bind Noise Gate Level)
+          # ------------------------------------------------------------------
+          silent_path = ROOT / "voice/SilentContinuousAudioSession.kt"
+          if silent_path.exists():
+              txt = read_file(silent_path)
+              if "getMicNoiseGateLevel" not in txt:
+                  txt = txt.replace(
+                      "VadFrameAnalyzer(",
+                      "VadFrameAnalyzer(gateLevelProvider = { AgentPrefs.getMicNoiseGateLevel(context) }, "
+                  )
+                  txt = txt.replace(
+                      "VadFrameAnalyzer(gateLevelProvider = { AgentPrefs.getMicNoiseGateLevel(context) }, )",
+                      "VadFrameAnalyzer(gateLevelProvider = { AgentPrefs.getMicNoiseGateLevel(context) })"
+                  )
+                  write_file(silent_path, txt)
+
+          # ------------------------------------------------------------------
+          # 9. Brand HoloHudTemplate.kt (MRDOMZ // NEURAL CORE · DRAVENFR)
+          # ------------------------------------------------------------------
+          holo_path = ROOT / "holo/HoloHudTemplate.kt"
+          if holo_path.exists():
+              txt = read_file(holo_path)
+              txt = txt.replace("STARK", "MRDOMZ")
+              txt = txt.replace("JARVIS HUD", "MRDOMZ // DRAVENFR")
+              txt = txt.replace("JARVIS HOLO", "MRDOMZ HOLO")
+              txt = txt.replace("BIOMETRIC HOLOGRAM", "MRDOMZ · NEURAL CORE")
+              # Inject branded subtitle pill under .hud-title if not present
+              if "NEURAL CORE · DRAVENFR" not in txt:
+                  txt = txt.replace(
+                      'class="code-tag"',
+                      'class="code-tag" data-brand="NEURAL CORE · DRAVENFR"'
+                  )
+                  txt = re.sub(
+                      r'(<div class="code-tag"[^>]*>)([^<]*)(</div>)',
+                      r'\1MRDOMZ // NEURAL CORE · DRAVENFR\3',
+                      txt,
+                      count=1
+                  )
+              write_file(holo_path, txt)
+
+          # ------------------------------------------------------------------
+          # 10. Upgrade SettingsDirectory.kt (Voice Switcher + Mic Noise Shield)
+          # ------------------------------------------------------------------
+          settings_dir_kt = r'''package ai.skydive.agent.ui
+
+          import androidx.compose.foundation.*
+          import androidx.compose.foundation.text.KeyboardActions
+          import androidx.compose.foundation.text.KeyboardOptions
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.text.input.ImeAction
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.platform.LocalFocusManager
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.rounded.*
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.graphics.vector.ImageVector
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import ai.skydive.agent.core.AgentPrefs
+          import ai.skydive.agent.core.MicNoiseGateLevel
+          import ai.skydive.agent.core.MrDomzBrandConfig
+          import ai.skydive.agent.service.McpState
+
+          internal enum class PrefPage(val group:String, val title:String, val hint:String, val icon:ImageVector, val tags:String="") {
+              GUIDE("Help","Quick guide","Try a voice command or check access.",Icons.Rounded.HelpOutline,"reels auto scroll notifications phone screen messages permissions"),
+              MCP("Connections","AntiGem MCP","Let AntiGem help with research, coding and images.",Icons.Rounded.Devices,"pc mac computer listener server port connect pairing laptop"),
+              AI("Voice & AI","Online AI","Connect your API key and choose a voice.",Icons.Rounded.AutoAwesome,"api key google studio groq openrouter"),
+              OFFLINE("Voice & AI","On-device AI","Download a model for offline conversations.",Icons.Rounded.CloudDownload,"qwen gemma speed cpu gpu ollama"),
+              PHONE("Phone & privacy","Phone controls","Choose what MrDomz can tap, read or do in other apps.",Icons.Rounded.TouchApp,"automation studio whatsapp messages notifications reply reels scroll ads routines macros floating visual robot"),
+              ACCESS("Phone & privacy","Permissions",if (ai.skydive.agent.BuildConfig.ENABLE_SCREEN_CONTROL) "Screen Control, Overlay, Microphone & Notifications." else "Microphone & Notifications.",Icons.Rounded.Lock,"microphone accessibility screen control notifications overlay privacy permissions update स्क्रीन अनुमति"),
+              TASKS("Personal","History","Review recent requests and phone actions.",Icons.Rounded.History,"logs history pause actions"),
+              VOICE("Voice & AI","Voice","Choose how MrDomz sounds and speaks.",Icons.Rounded.Mic,"hindi english deepx jarvis robot friendly noise gate mic shield siri domz"),
+              PROFILE("Personalize","About you","Tell MrDomz what to call you and how you prefer answers.",Icons.Rounded.Person,"name instructions profile"),
+              MEMORY("Personalize","Memory","Review saved details or turn off memory and chat history.",Icons.Rounded.Psychology,"remember forget delete"),
+              LOOK("Personalize","Appearance","Change the theme, colors and font.",Icons.Rounded.Palette,"light dark mode colour"),
+              LOCAL("More","Custom voice server","Optional. Use your own speech server instead of a hosted voice.",Icons.Rounded.Dns,"kokoro piper tts chatterbox"),
+              CONTACT("Personal","Contacts","Save important numbers and find creator channels.",Icons.Rounded.Forum,"youtube whatsapp deep x DravenFr follow subscribe mom family contact call")
+              ;
+
+          }
+
+          internal fun mcpLabel(running:Boolean, listening:Boolean, paired:Boolean, error:String?) = when {
+              !running && !error.isNullOrBlank() -> "Couldn’t start"
+              !running -> "Off"
+              listening -> "Listening"
+              paired -> "Listener idle"
+              else -> "Waiting for AntiGem"
+          }
+
+          internal fun searchWords(q:String) = q.lowercase().replace(Regex("""[^\p{L}\p{M}\p{N}]+""")," ").trim()
+              .replace("anti gem","antigem").replace("whats app","whatsapp")
+              .replace("वाट्सऐप","whatsapp").replace("व्हाट्सएप","whatsapp").replace("व्हाट्सऐप","whatsapp")
+              .replace("आवाज","voice").replace("ऑफलाइन","offline").replace("replies","reply")
+
+          internal val mainPages = listOf(
+              PrefPage.ACCESS,
+              PrefPage.PHONE,
+              PrefPage.VOICE,
+              PrefPage.AI,
+              PrefPage.OFFLINE,
+              PrefPage.LOCAL,
+              PrefPage.PROFILE,
+              PrefPage.MEMORY,
+              PrefPage.LOOK,
+              PrefPage.CONTACT,
+              PrefPage.TASKS,
+              PrefPage.MCP,
+              PrefPage.GUIDE
+          )
+
+          internal fun searchPages(input:String):List<PrefPage> {
+              val q=searchWords(input)
+              if(q.isEmpty()) return mainPages
+              return mainPages.filter { p ->
+                  val haystack=searchWords("${p.title} ${p.tags} ${p.hint} ${p.group}")
+                  q.split(' ').all { it in haystack }
+              }.sortedWith(
+                  compareBy<PrefPage> { p ->
+                      val title = searchWords(p.title)
+                      when {
+                          title.startsWith(q) -> 0
+                          q in title -> 1
+                          q in p.tags -> 2
+                          else -> 3
+                      }
+                  }.thenBy { p ->
+                      val idx = searchWords(p.tags).indexOf(q)
+                      if (idx < 0) Int.MAX_VALUE else idx
+                  }
+              )
+          }
+
+          @Composable
+          internal fun MrDomzAudioControlCard() {
+              val context = LocalContext.current
+              val colors = MaterialTheme.colorScheme
+              var selectedDomzVoice by remember { mutableStateOf(AgentPrefs.getGeminiVoiceName(context)) }
+              var selectedSiriVoice by remember { mutableStateOf(AgentPrefs.getSiriVoiceName(context)) }
+              var selectedGate by remember { mutableStateOf(AgentPrefs.getMicNoiseGateLevel(context)) }
+
+              val matrixGreen = Color(0xFF39FF14)
+              val siriPink = Color(0xFFFF4D9E)
+
+              Surface(
+                  shape = RoundedCornerShape(20.dp),
+                  color = colors.surfaceContainerLow,
+                  border = BorderStroke(1.2.dp, matrixGreen.copy(alpha = 0.55f)),
+                  modifier = Modifier.fillMaxWidth()
+              ) {
+                  Column(
+                      modifier = Modifier.padding(16.dp),
+                      verticalArrangement = Arrangement.spacedBy(12.dp)
+                  ) {
+                      Row(
+                          modifier = Modifier.fillMaxWidth(),
+                          verticalAlignment = Alignment.CenterVertically,
+                          horizontalArrangement = Arrangement.SpaceBetween
+                      ) {
+                          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                              Text(
+                                  text = "${MrDomzBrandConfig.APP_NAME.uppercase()} VOICE & MIC SHIELD",
+                                  style = MaterialTheme.typography.titleSmall,
+                                  fontWeight = FontWeight.Bold,
+                                  color = matrixGreen
+                              )
+                              Text(
+                                  text = MrDomzBrandConfig.HUD_SUBTITLE,
+                                  style = MaterialTheme.typography.labelSmall,
+                                  letterSpacing = 1.1.sp,
+                                  color = colors.onSurfaceVariant
+                              )
+                          }
+                          OutlinedButton(
+                              onClick = {
+                                  McpState.speakOnly("MrDomz voice check complete. Neural core by DravenFr is online.")
+                              },
+                              contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                              border = BorderStroke(1.dp, matrixGreen.copy(alpha = 0.65f))
+                          ) {
+                              Icon(Icons.Rounded.VolumeUp, null, Modifier.size(16.dp), tint = matrixGreen)
+                              Spacer(Modifier.width(6.dp))
+                              Text("Test", style = MaterialTheme.typography.labelMedium, color = matrixGreen)
+                          }
+                      }
+
+                      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                          Text(
+                              text = "Domz Active Voice ($selectedDomzVoice)",
+                              style = MaterialTheme.typography.labelLarge,
+                              color = colors.onSurface
+                          )
+                          Row(
+                              modifier = Modifier
+                                  .fillMaxWidth()
+                                  .horizontalScroll(rememberScrollState()),
+                              horizontalArrangement = Arrangement.spacedBy(8.dp)
+                          ) {
+                              MrDomzBrandConfig.DOMZ_GEMINI_VOICES.forEach { voice ->
+                                  val active = voice.equals(selectedDomzVoice, ignoreCase = true)
+                                  Surface(
+                                      onClick = {
+                                          selectedDomzVoice = voice
+                                          AgentPrefs.setGeminiVoiceName(context, voice)
+                                          AgentPrefs.setSettingsVoiceOverrideEnabled(context, true)
+                                          McpState.notifyPrefsUpdated()
+                                      },
+                                      shape = CircleShape,
+                                      color = if (active) matrixGreen.copy(alpha = 0.22f) else colors.surfaceContainerHigh,
+                                      border = BorderStroke(
+                                          1.dp,
+                                          if (active) matrixGreen else colors.outlineVariant.copy(alpha = 0.5f)
+                                      )
+                                  ) {
+                                      Text(
+                                          text = voice,
+                                          modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                          style = MaterialTheme.typography.labelMedium,
+                                          fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                          color = if (active) matrixGreen else colors.onSurface
+                                      )
+                                  }
+                              }
+                          }
+                      }
+
+                      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                          Text(
+                              text = "Siri Voice ($selectedSiriVoice)",
+                              style = MaterialTheme.typography.labelLarge,
+                              color = colors.onSurface
+                          )
+                          Row(
+                              modifier = Modifier
+                                  .fillMaxWidth()
+                                  .horizontalScroll(rememberScrollState()),
+                              horizontalArrangement = Arrangement.spacedBy(8.dp)
+                          ) {
+                              MrDomzBrandConfig.SIRI_GEMINI_VOICES.forEach { voice ->
+                                  val active = voice.equals(selectedSiriVoice, ignoreCase = true)
+                                  Surface(
+                                      onClick = {
+                                          selectedSiriVoice = voice
+                                          AgentPrefs.setSiriVoiceName(context, voice)
+                                          McpState.notifyPrefsUpdated()
+                                      },
+                                      shape = CircleShape,
+                                      color = if (active) siriPink.copy(alpha = 0.22f) else colors.surfaceContainerHigh,
+                                      border = BorderStroke(
+                                          1.dp,
+                                          if (active) siriPink else colors.outlineVariant.copy(alpha = 0.5f)
+                                      )
+                                  ) {
+                                      Text(
+                                          text = voice,
+                                          modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                          style = MaterialTheme.typography.labelMedium,
+                                          fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                          color = if (active) siriPink else colors.onSurface
+                                      )
+                                  }
+                              }
+                          }
+                      }
+
+                      HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.35f))
+
+                      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                          Row(
+                              verticalAlignment = Alignment.CenterVertically,
+                              horizontalArrangement = Arrangement.spacedBy(6.dp)
+                          ) {
+                              Icon(Icons.Rounded.GraphicEq, null, Modifier.size(16.dp), tint = matrixGreen)
+                              Text(
+                                  text = "Mic Noise Shield · ${selectedGate.label}",
+                                  style = MaterialTheme.typography.labelLarge,
+                                  color = colors.onSurface
+                              )
+                          }
+                          Row(
+                              modifier = Modifier.fillMaxWidth(),
+                              horizontalArrangement = Arrangement.spacedBy(8.dp)
+                          ) {
+                              MicNoiseGateLevel.entries.forEach { level ->
+                                  val active = level == selectedGate
+                                  Surface(
+                                      onClick = {
+                                          selectedGate = level
+                                          AgentPrefs.setMicNoiseGateLevel(context, level)
+                                          McpState.notifyPrefsUpdated()
+                                      },
+                                      modifier = Modifier.weight(1f),
+                                      shape = RoundedCornerShape(12.dp),
+                                      color = if (active) matrixGreen.copy(alpha = 0.22f) else colors.surfaceContainerHigh,
+                                      border = BorderStroke(
+                                          1.dp,
+                                          if (active) matrixGreen else colors.outlineVariant.copy(alpha = 0.5f)
+                                      )
+                                  ) {
+                                      Box(
+                                          modifier = Modifier.padding(vertical = 8.dp),
+                                          contentAlignment = Alignment.Center
+                                      ) {
+                                          Text(
+                                              text = level.label.uppercase(),
+                                              style = MaterialTheme.typography.labelMedium,
+                                              fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                              color = if (active) matrixGreen else colors.onSurface
+                                          )
+                                      }
+                                  }
+                              }
+                          }
+                          Text(
+                              text = selectedGate.hint,
+                              style = MaterialTheme.typography.bodySmall,
+                              color = colors.onSurfaceVariant
+                          )
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          internal fun SearchSettingsField(query:String, change:(String)->Unit) {
+              val c=MaterialTheme.colorScheme
+              val focus=LocalFocusManager.current
+              TextField(value=query,onValueChange=change,modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=6.dp),
+                  singleLine=true,shape=CircleShape,placeholder={Text("Search settings")},
+                  leadingIcon={Icon(Icons.Rounded.Search,"Search settings")},
+                  trailingIcon={if(query.isNotEmpty()) IconButton({change("")}) { Icon(Icons.Rounded.Close,"Clear search") }},
+                  keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),
+                  keyboardActions=KeyboardActions(onSearch={focus.clearFocus()}),
+                  colors=TextFieldDefaults.colors(focusedContainerColor=c.surfaceContainerHigh,
+                      unfocusedContainerColor=c.surfaceContainerLow,focusedIndicatorColor=Color.Transparent,
+                      unfocusedIndicatorColor=Color.Transparent,focusedLeadingIconColor=c.primary))
+          }
+
+          @Composable
+          internal fun SettingsIndex(query:String, change:(String)->Unit, status:String, open:(PrefPage)->Unit) {
+              val colors=MaterialTheme.colorScheme
+              val qClean = searchWords(query)
+              val showAudioCard = qClean.isEmpty() || listOf("voice", "mic", "noise", "siri", "domz", "shield", "gate", "sound").any { it in qClean }
+              if (showAudioCard) {
+                  MrDomzAudioControlCard()
+              }
+              val pages=remember(query){searchPages(query)}
+              if (pages.isEmpty() && !showAudioCard) {
+                  Text("No matching settings", style = MaterialTheme.typography.titleMedium)
+                  TextButton(onClick = { change("") }) { Text("Clear search") }
+                  return
+              }
+              val focus = LocalFocusManager.current
+              pages.groupBy { it.group }.forEach { (group, entries) ->
+                  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                      Text(group, style = MaterialTheme.typography.labelLarge, color = colors.primary,
+                          modifier = Modifier.padding(start = 4.dp))
+                      Surface(shape = RoundedCornerShape(18.dp), color = colors.surfaceContainerLow) {
+                          Column {
+                              entries.forEachIndexed { i, page ->
+                                  if (i > 0) HorizontalDivider(Modifier.padding(start = 52.dp),
+                                      color = colors.outlineVariant.copy(alpha = .45f))
+                                  Row(Modifier.fillMaxWidth().clickable {
+                                      focus.clearFocus()
+                                      open(page)
+                                  }.padding(horizontal = 14.dp, vertical = 13.dp),
+                                      verticalAlignment = Alignment.CenterVertically,
+                                      horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                      Icon(page.icon, null, Modifier.size(22.dp), tint = colors.primary)
+                                      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                          Text(page.title, style = MaterialTheme.typography.titleSmall)
+                                          Text(if (page == PrefPage.MCP) "Optional desktop connection · $status" else page.hint,
+                                              style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                      }
+                                      Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                                  }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          internal fun JarvisQuickGuide(link:()->Unit,access:()->Unit,memory:()->Unit) {
+              val colors=MaterialTheme.colorScheme
+              listOf(
+                  "Talk while you work" to "Start a call and tap Float. Say “Stop” to interrupt scrolling, or “Good night MrDomz” to end the session and disconnect.",
+                  "Read and reply" to "Say “Read messages from Sandeep on WhatsApp”, then “What should I reply?” Check the chat before saying “Send that reply”.",
+                  "Watch a reel" to "Open Reels and say “Auto scroll after each reel”. MrDomz waits for playback timing. If the app hides it, say “Next reel”.",
+                  "Call someone" to "Add Mom in Contacts. Say “Call Mom” and check the number before you confirm.",
+                  "Get current answers" to "Ask “What’s trending in Nepal?” with internet access. For coding or images, connect AntiGem."
+              ).forEach { (title,body) ->
+                  Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+                  Text(body,Modifier.padding(top=3.dp,bottom=16.dp),style=MaterialTheme.typography.bodyMedium,color=colors.onSurfaceVariant)
+              }
+              TextButton(onClick=link) { Text("Read more about AntiGem  →") }
+              TextButton(onClick=access) { Text("Permissions and privacy  →") }
+              TextButton(onClick=memory) { Text("Review saved memories  →") }
+          }
+
+          @Composable
+          internal fun LinkGuide(running:Boolean, live:Boolean, status:String, error:String?, copied:Boolean,
+                                 toggle:()->Unit, copy:()->Unit) {
+              val colors=MaterialTheme.colorScheme
+              val ready=running && live
+              val statusColor = if (ready) Color(0xFF16A34A) else Color(0xFFDC2626)
+              val cardBg = if (ready) Color(0xFF16A34A).copy(alpha = 0.10f) else Color(0xFFDC2626).copy(alpha = 0.08f)
+              val cardBorder = if (ready) Color(0xFF16A34A).copy(alpha = 0.45f) else Color(0xFFDC2626).copy(alpha = 0.42f)
+              Surface(color=cardBg, border=BorderStroke(1.2.dp, cardBorder), shape=RoundedCornerShape(20.dp), modifier=Modifier.fillMaxWidth()) {
+                  Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                          Box(Modifier.size(10.dp).background(statusColor, CircleShape))
+                          Text(if (ready) "Connected" else "Disconnected", style = MaterialTheme.typography.titleLarge,
+                              fontWeight = FontWeight.Bold, color = statusColor)
+                      }
+                      if (!ready && status != "Off") {
+                          Text(status, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
+                      }
+                      Text(when {
+                          ready -> "AntiGem recently checked in. Try asking MrDomz to research a topic. Keep the listener running for follow-up tasks."
+                          !running -> "MCP is the link between MrDomz and AntiGem. You can skip this if you only want phone or Gemini features."
+                          else -> "Your phone is ready. AntiGem needs to start checking for tasks before it can help."
+                      },style=MaterialTheme.typography.bodyMedium)
+                      if(!error.isNullOrBlank() && !ready) Text("Connection issue — $error",style=MaterialTheme.typography.bodySmall)
+                  }
+              }
+              if(!ready) {
+                  val steps=listOf("Start the connection on this phone","Copy the private setup message","Paste it into your trusted AntiGem chat and send it. Keep the listener running.")
+                  val active=if(!running) 0 else if(!copied) 1 else 2
+                  steps.forEachIndexed { i,step ->
+                      Row(Modifier.padding(top=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                          Box(Modifier.size(28.dp).background(if(i<=active) colors.primary else colors.surfaceVariant,CircleShape),
+                              contentAlignment=Alignment.Center) {
+                              if(i<active) Icon(Icons.Rounded.Check,"Done",Modifier.size(18.dp),tint=colors.onPrimary)
+                              else Text("${i+1}",color=if(i==active) colors.onPrimary else colors.onSurfaceVariant,style=MaterialTheme.typography.labelLarge)
+                          }
+                          Text(step,Modifier.weight(1f).padding(top=3.dp),style=MaterialTheme.typography.bodyMedium,
+                              fontWeight=if(i==active) FontWeight.SemiBold else FontWeight.Normal)
+                      }
+                  }
+                  Text("The message includes an access key for phone tools. Keep it private.",Modifier.padding(vertical=14.dp),
+                      color=colors.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+                  Button(if(running) copy else toggle,Modifier.fillMaxWidth().heightIn(min=50.dp)) {
+                      Text(if(!running) "Start connection" else if(copied) "Copy again" else "Copy setup message")
+                  }
+                  if(copied && running) Text("Copied. Waiting for AntiGem to check in.",style=MaterialTheme.typography.bodySmall)
+              }
+              if(running) OutlinedButton(toggle,Modifier.fillMaxWidth().padding(top=8.dp)) { Text("Stop connection") }
+          }
+          '''.replace("\n          ", "\n")
+          write_file(ROOT / "ui/SettingsDirectory.kt", settings_dir_kt.lstrip())
+
+          # ------------------------------------------------------------------
+          # 11. Brand MrDomzLiveAvatarTheme.kt subtitle cleanly
+          # ------------------------------------------------------------------
+          avatar_path = ROOT / "ui/MrDomzLiveAvatarTheme.kt"
+          if avatar_path.exists():
+              txt = read_file(avatar_path)
+              if "NEURAL CORE · DRAVENFR" not in txt:
+                  txt = txt.replace('"MRDOMZ LIVE"', '"MRDOMZ · NEURAL CORE"')
+                  txt = txt.replace('"MRDOMZ SQUAD"', '"NEURAL CORE · DRAVENFR"')
+              write_file(avatar_path, txt)
+
+          print("=== MrDomz v4.0 Master Patch Completed Successfully ===")
+          PYEOF
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build MrDomz v4.0 Sideload Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleSideloadDebug
+
+      - name: Commit & Push MrDomz v4.0 Upgrade to main
+        run: |
+          git config user.name "MrDomz Bot"
+          git config user.email "bot@dravenfr.local"
+          git add -A
+          git diff --cached --quiet || git commit -m "MrDomz v4.0: Voice Switcher Fix + Mic Noise Shield + Branded Holo HUD"
+          git push
+
+      - name: Upload MrDomz v4.0 APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MrDomz-v4-Master-APK
+          path: app/build/outputs/apk/sideload/debug/*.apk
+          if-no-files-found: error
