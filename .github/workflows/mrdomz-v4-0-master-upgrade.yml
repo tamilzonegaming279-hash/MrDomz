@@ -113,6 +113,9 @@ jobs:
               const val HUD_SUBTITLE = "NEURAL CORE · DRAVENFR"
               const val HUD_CODE_TAG = "MRDOMZ // DRAVENFR OS"
 
+              @Volatile
+              var activeNoiseGate: MicNoiseGateLevel = MicNoiseGateLevel.BALANCED
+
               val DOMZ_GEMINI_VOICES: List<String> = listOf(
                   "Fenrir", "Puck", "Charon", "Orus", "Zephyr", "Aoede", "Kore", "Leda"
               )
@@ -221,10 +224,14 @@ jobs:
               private const val KEY_SETTINGS_VOICE_OVERRIDE = "mrdomz_settings_voice_override"
               const val DEFAULT_SIRI_VOICE = "Aoede"
 
-              fun getMicNoiseGateLevel(context: Context): MicNoiseGateLevel =
-                  MicNoiseGateLevel.fromWire(prefs(context).getString(KEY_MIC_NOISE_GATE, MicNoiseGateLevel.BALANCED.wire))
+              fun getMicNoiseGateLevel(context: Context): MicNoiseGateLevel {
+                  val level = MicNoiseGateLevel.fromWire(prefs(context).getString(KEY_MIC_NOISE_GATE, MicNoiseGateLevel.BALANCED.wire))
+                  MrDomzBrandConfig.activeNoiseGate = level
+                  return level
+              }
 
               fun setMicNoiseGateLevel(context: Context, level: MicNoiseGateLevel) {
+                  MrDomzBrandConfig.activeNoiseGate = level
                   prefs(context).edit().putString(KEY_MIC_NOISE_GATE, level.wire).apply()
               }
 
@@ -254,7 +261,6 @@ jobs:
 
               private fun generateToken(): String {'''
                   txt = txt.replace("    private fun generateToken(): String {", prefs_addon, 1)
-              # Rebrand visible prompt text inside connectPrompt()
               txt = txt.replace("DeepDive local MCP server", "MrDomz local MCP server")
               txt = txt.replace("DeepDive's Gemini API Key", "MrDomz's Gemini API Key")
               txt = txt.replace("DeepDive is racing", "MrDomz is racing")
@@ -267,7 +273,6 @@ jobs:
           speaker_path = ROOT / "core/MrDomzLiveSpeaker.kt"
           if speaker_path.exists():
               txt = read_file(speaker_path)
-              # Fix canUseGeminiHd so selecting offline / cartesia / local_tts is never hijacked
               txt = re.sub(
                   r'fun canUseGeminiHd\s*\(\s*context\s*:\s*Context\s*\)\s*:\s*Boolean\s*=\s*[^\n]+',
                   'fun canUseGeminiHd(context: Context): Boolean {\n'
@@ -279,7 +284,6 @@ jobs:
                   '    }',
                   txt
               )
-              # Also handle block-body canUseGeminiHd if present
               if 'pref == "offline" || pref == "cartesia"' not in txt:
                   txt = re.sub(
                       r'(fun canUseGeminiHd\s*\(\s*context\s*:\s*Context\s*\)\s*:\s*Boolean\s*\{)',
@@ -289,7 +293,6 @@ jobs:
                       r'        if (pref == "auto" && AgentPrefs.hasCartesiaConfigured(context)) return false',
                       txt
                   )
-              # Replace hardcoded Fenrir / Aoede / Orus persona voice mappings with AgentPrefs lookup
               txt = re.sub(
                   r'ActivePersona\.DOMZ\s*->\s*"Fenrir"',
                   'ActivePersona.DOMZ -> AgentPrefs.resolvePersonaGeminiVoice(context, "DOMZ")',
@@ -305,15 +308,6 @@ jobs:
                   'ActivePersona.BOSS -> AgentPrefs.resolvePersonaGeminiVoice(context, "BOSS")',
                   txt
               )
-              # Catch any standalone voiceForPersona helper that only accepts persona without context
-              if 'AgentPrefs.resolvePersonaGeminiVoice(context,' in txt:
-                  # Ensure any private helper referencing `context` has it or uses appCtx
-                  txt = re.sub(
-                      r'private fun (\w+)\(\s*persona\s*:\s*ActivePersona\s*\)\s*:\s*String\s*=\s*when\s*\(\s*persona\s*\)\s*\{[^}]+\}',
-                      lambda m: m.group(0).replace('AgentPrefs.resolvePersonaGeminiVoice(context,', 'AgentPrefs.resolvePersonaGeminiVoice(appContext ?: return "Fenrir",') if 'appContext' in txt else m.group(0),
-                      txt
-                  )
-              # Fallback: if helper didn't have `context` in scope, verify parameter list
               lines = txt.splitlines()
               fixed_lines = []
               in_no_ctx_fun = False
@@ -329,7 +323,6 @@ jobs:
                       if brace_depth <= 0 and "}" in line:
                           in_no_ctx_fun = False
                   if in_no_ctx_fun and "AgentPrefs.resolvePersonaGeminiVoice(context," in line:
-                      # Check if object has an appContext or lastContext property
                       ctx_var = None
                       for cand in ("appContext", "appCtx", "cachedContext", "lastContext"):
                           if re.search(rf'\bvar\s+{cand}\b|\bval\s+{cand}\b', txt):
@@ -339,7 +332,6 @@ jobs:
                           line = line.replace("AgentPrefs.resolvePersonaGeminiVoice(context,", f"{ctx_var}?.let {{ AgentPrefs.resolvePersonaGeminiVoice(it,")
                           line = line.replace('")', '") } ?: "Fenrir"')
                       else:
-                          # Revert safely if no context variable in scope
                           line = line.replace('AgentPrefs.resolvePersonaGeminiVoice(context, "DOMZ")', '"Fenrir"')
                           line = line.replace('AgentPrefs.resolvePersonaGeminiVoice(context, "SIRI")', '"Aoede"')
                           line = line.replace('AgentPrefs.resolvePersonaGeminiVoice(context, "BOSS")', '"Orus"')
@@ -360,23 +352,24 @@ jobs:
               write_file(nvp_path, txt)
 
           # ------------------------------------------------------------------
-          # 5. Tighten JarvisLiveAudioEngine.kt (Server VAD + Fresh Settings Voice)
+          # 5. Tighten JarvisLiveAudioEngine.kt (Companion-safe Noise Gate + Voice)
           # ------------------------------------------------------------------
           live_eng_path = ROOT / "voice/JarvisLiveAudioEngine.kt"
           if live_eng_path.exists():
               txt = read_file(live_eng_path)
-              # Reduce server-side false triggers on background chatter/fans
+              # Companion-safe: reads MrDomzBrandConfig.activeNoiseGate (zero appContext needed)
               if '"START_SENSITIVITY_HIGH"' in txt:
                   txt = txt.replace(
                       '"START_SENSITIVITY_HIGH"',
-                      '(if (AgentPrefs.getMicNoiseGateLevel(appContext) == ai.skydive.agent.core.MicNoiseGateLevel.LOW) "START_SENSITIVITY_HIGH" else "START_SENSITIVITY_LOW")'
+                      '(if (ai.skydive.agent.core.MrDomzBrandConfig.activeNoiseGate == ai.skydive.agent.core.MicNoiseGateLevel.LOW) "START_SENSITIVITY_HIGH" else "START_SENSITIVITY_LOW")'
                   )
-              # Always pull latest Settings voice on session connect/reconnect
+              # Sync noise gate & latest Settings voice at session start (appContext IS in scope here)
               marker = 'activeGeminiVoice = geminiVoiceName.trim().ifBlank { AgentPrefs.DEFAULT_GEMINI_VOICE }'
               if marker in txt:
                   txt = txt.replace(
                       marker,
-                      'activeGeminiVoice = geminiVoiceName.trim().ifBlank { AgentPrefs.resolvePersonaGeminiVoice(appContext, "DOMZ") }'
+                      'AgentPrefs.getMicNoiseGateLevel(appContext)\n'
+                      '        activeGeminiVoice = geminiVoiceName.trim().ifBlank { AgentPrefs.resolvePersonaGeminiVoice(appContext, "DOMZ") }'
                   )
               write_file(live_eng_path, txt)
 
@@ -386,9 +379,7 @@ jobs:
           loud_path = ROOT / "voice/JarvisLoudAudioEngine.kt"
           if loud_path.exists():
               txt = read_file(loud_path)
-              # Require 4 frames (80 ms) instead of 2 (40 ms) to stop single clicks/coughs
               txt = txt.replace("internal const val SPEECH_ONSET_FRAMES = 2", "internal const val SPEECH_ONSET_FRAMES = 4")
-              # Upgrade speechThreshold with Noise Gate overload while preserving original signature
               orig_thresh = "internal fun speechThreshold(floor: Double) = maxOf(220.0, floor * 2.2).coerceAtMost(1300.0)"
               if orig_thresh in txt and "MicNoiseGateLevel" not in txt:
                   upgraded_thresh = (
@@ -397,7 +388,6 @@ jobs:
                       "            maxOf(level.minRms, floor * level.rmsFloorMultiplier).coerceAtMost(2400.0)"
                   )
                   txt = txt.replace(orig_thresh, upgraded_thresh, 1)
-              # Route live capture calls to Noise-Gate-aware threshold + vocal ZCR guard
               if "speechThreshold(noiseFloor)" in txt and "getMicNoiseGateLevel" not in txt:
                   txt = txt.replace(
                       "speechThreshold(noiseFloor)",
@@ -518,7 +508,6 @@ jobs:
           }
           '''.replace("\n          ", "\n")
                   txt = txt[:old_vad_class.start()] + new_vad_class + txt[old_vad_class.end():]
-                  # Wire BargeInVadEngine's analyzer instantiation to read AgentPrefs noise gate live
                   txt = txt.replace(
                       "VadFrameAnalyzer()",
                       "VadFrameAnalyzer(gateLevelProvider = { ai.skydive.agent.core.AgentPrefs.getMicNoiseGateLevel(context) })"
@@ -552,7 +541,6 @@ jobs:
               txt = txt.replace("JARVIS HUD", "MRDOMZ // DRAVENFR")
               txt = txt.replace("JARVIS HOLO", "MRDOMZ HOLO")
               txt = txt.replace("BIOMETRIC HOLOGRAM", "MRDOMZ · NEURAL CORE")
-              # Inject branded subtitle pill under .hud-title if not present
               if "NEURAL CORE · DRAVENFR" not in txt:
                   txt = txt.replace(
                       'class="code-tag"',
