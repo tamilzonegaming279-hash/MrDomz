@@ -1,0 +1,39 @@
+name: A.R.C HUD build and test
+
+on:
+  push:
+    branches: [ arc-hud ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Set up Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - name: Build all three flavors
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleSideloadDebug assembleVoiceLiteDebug assemblePlayStoreDebug
+      - name: Upload APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: MrDomz-ARC-APKs
+          path: |
+            app/build/outputs/apk/sideload/debug/*.apk
+            app/build/outputs/apk/voiceLite/debug/*.apk
+      - name: A.R.C tests
+        run: ./gradlew testSideloadDebugUnitTest --tests 'ai.skydive.agent.Arc*'
+      - name: Full existing test suite (report only)
+        continue-on-error: true
+        run: ./gradlew testSideloadDebugUnitTest

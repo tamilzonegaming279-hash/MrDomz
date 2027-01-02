@@ -34,11 +34,33 @@ object MrDomzUtilityMacros {
     @Volatile
     private var lastHandledMsgId: String = ""
 
+    // Mic shield level to restore once the active macro ends
+    private var gateBeforeMacro: MicNoiseGateLevel? = null
+    private var gateSetByMacro: MicNoiseGateLevel? = null
+
+    private fun applyMacroGate(context: Context, level: MicNoiseGateLevel) {
+        val current = AgentPrefs.getMicNoiseGateLevel(context)
+        if (gateBeforeMacro == null || current != gateSetByMacro) gateBeforeMacro = current
+        gateSetByMacro = level
+        AgentPrefs.setMicNoiseGateLevel(context, level)
+    }
+
+    private fun restoreMacroGate(context: Context) {
+        val previous = gateBeforeMacro ?: return
+        // A level the user picked by hand during the macro is kept
+        if (AgentPrefs.getMicNoiseGateLevel(context) == gateSetByMacro) {
+            AgentPrefs.setMicNoiseGateLevel(context, previous)
+            McpState.notifyPrefsUpdated()
+        }
+        gateBeforeMacro = null
+        gateSetByMacro = null
+    }
+
     fun activateGamingMode(context: Context, announce: Boolean = true) {
         val appCtx = context.applicationContext
         _activeMacro.value = ActiveMacroMode.GAMING
         _studySecondsLeft.value = 0
-        AgentPrefs.setMicNoiseGateLevel(appCtx, MicNoiseGateLevel.STRICT)
+        applyMacroGate(appCtx, MicNoiseGateLevel.STRICT)
         McpState.notifyPrefsUpdated()
         MrDomzCyberSfx.playCommandExec(appCtx)
         McpState.appendLog("Macro activated: Gaming Mode (Strict Mic Shield)")
@@ -52,7 +74,7 @@ object MrDomzUtilityMacros {
         val appCtx = context.applicationContext
         _activeMacro.value = ActiveMacroMode.STUDY
         _studySecondsLeft.value = POMODORO_SECONDS
-        AgentPrefs.setMicNoiseGateLevel(appCtx, MicNoiseGateLevel.BALANCED)
+        applyMacroGate(appCtx, MicNoiseGateLevel.BALANCED)
         McpState.notifyPrefsUpdated()
         MrDomzCyberSfx.playCommandExec(appCtx)
         McpState.appendLog("Macro activated: Study Mode (25:00 Pomodoro)")
@@ -66,6 +88,7 @@ object MrDomzUtilityMacros {
         val appCtx = context.applicationContext
         _activeMacro.value = ActiveMacroMode.NONE
         _studySecondsLeft.value = 0
+        restoreMacroGate(appCtx)
         MrDomzCyberSfx.playMicOff(appCtx)
         Toast.makeText(appCtx, "Active Macro stopped", Toast.LENGTH_SHORT).show()
     }
@@ -76,6 +99,7 @@ object MrDomzUtilityMacros {
         _studySecondsLeft.value = next
         if (next == 0) {
             _activeMacro.value = ActiveMacroMode.NONE
+            restoreMacroGate(context.applicationContext)
             MrDomzCyberSfx.playBootChime(context)
             McpState.speakOnly("25 minute study sprint complete! Take a 5 minute break.")
         }

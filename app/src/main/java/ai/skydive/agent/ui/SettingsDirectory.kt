@@ -26,6 +26,7 @@ import ai.skydive.agent.core.MrDomzBrandConfig
 import ai.skydive.agent.core.MrDomzCyberSfx
 import ai.skydive.agent.core.MrDomzUtilityMacros
 import ai.skydive.agent.service.McpState
+import ai.skydive.agent.ui.arc.ArcSettingsSection
 
 internal enum class PrefPage(val group:String, val title:String, val hint:String, val icon:ImageVector, val tags:String="") {
     GUIDE("Help","Quick guide","Try a voice command or check access.",Icons.Rounded.HelpOutline,"reels auto scroll notifications phone screen messages permissions"),
@@ -179,6 +180,10 @@ internal fun MrDomzAudioControlCard() {
                     McpState.notifyPrefsUpdated()
                 }
             }
+
+            HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.35f))
+
+            ArcSettingsSection()
 
             HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.35f))
 

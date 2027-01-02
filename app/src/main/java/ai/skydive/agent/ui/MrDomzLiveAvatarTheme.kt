@@ -13,6 +13,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -76,6 +79,10 @@ import ai.skydive.agent.core.MrDomzLiveSpeaker
 import ai.skydive.agent.core.MrDomzUtilityMacros
 import ai.skydive.agent.service.McpState
 import ai.skydive.agent.service.VoiceOrbState
+import ai.skydive.agent.ui.arc.ArcCommandDeck
+import ai.skydive.agent.ui.arc.ArcCore
+import ai.skydive.agent.ui.arc.rememberArcConfig
+import ai.skydive.agent.ui.arc.rememberArcState
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -114,6 +121,7 @@ object MrDomzThemeAdapter {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MrDomzLiveStageHost(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -219,6 +227,10 @@ fun MrDomzLiveStageHost(content: @Composable () -> Unit) {
         label = "holo_scan"
     )
 
+    val arcConfig = rememberArcConfig(context)
+    val arcState = rememberArcState()
+    var showDeck by remember { mutableStateOf(false) }
+
     var expanded by remember { mutableStateOf(false) }
     var minimized by remember { mutableStateOf(false) }
     var offsetX by remember { mutableFloatStateOf(0f) }
@@ -242,7 +254,11 @@ fun MrDomzLiveStageHost(content: @Composable () -> Unit) {
         // VISIBLE MATRIX CYBER-HOLO HUD FRAME (100% Touch Pass-Through)
         // ---------------------------------------------------------------
         if (holoEnabled && !isBoss) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(if (arcConfig.enabled) arcConfig.opacity else 1f)
+            ) {
                 val w = size.width
                 val h = size.height
                 val inset = 14.dp.toPx()
@@ -261,7 +277,7 @@ fun MrDomzLiveStageHost(content: @Composable () -> Unit) {
                 )
 
                 val beamY = h * scanY
-                drawLine(
+                if (!(arcConfig.enabled && arcConfig.reducedMotion)) drawLine(
                     brush = Brush.horizontalGradient(
                         colors = listOf(
                             Color.Transparent,
@@ -403,29 +419,55 @@ fun MrDomzLiveStageHost(content: @Composable () -> Unit) {
                     }
                 }
             } else {
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xF0030A05),
-                    border = BorderStroke(
-                        width = if (isLiveActive) 2.2.dp else 1.5.dp,
-                        color = auraColor.copy(alpha = 0.92f)
-                    ),
-                    shadowElevation = 10.dp,
-                    modifier = Modifier
-                        .size(62.dp)
-                        .clickable {
-                            MrDomzCyberSfx.playHoloToggle(context, !expanded)
-                            expanded = !expanded
-                        }
+                // Neural Core rings wrap the existing avatar button (draw-only, no touch input)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(if (arcConfig.enabled) 104.dp else 62.dp)
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        DomzMatrixRobotAvatar(
-                            isSpeaking = isLiveActive,
-                            modifier = Modifier.size(54.dp)
+                    if (arcConfig.enabled) {
+                        ArcCore(
+                            state = arcState,
+                            config = arcConfig,
+                            modifier = Modifier.fillMaxSize(),
+                            animate = !showDeck
                         )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xF0030A05),
+                        border = BorderStroke(
+                            width = if (isLiveActive) 2.2.dp else 1.5.dp,
+                            color = auraColor.copy(alpha = 0.92f)
+                        ),
+                        shadowElevation = 10.dp,
+                        modifier = Modifier
+                            .size(62.dp)
+                            .clip(CircleShape)
+                            .combinedClickable(
+                                onDoubleClick = if (arcConfig.enabled && arcConfig.deckGesture) {
+                                    {
+                                        MrDomzCyberSfx.playHoloToggle(context, true)
+                                        expanded = false
+                                        showDeck = true
+                                    }
+                                } else {
+                                    null
+                                },
+                                onClick = {
+                                    MrDomzCyberSfx.playHoloToggle(context, !expanded)
+                                    expanded = !expanded
+                                }
+                            )
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            DomzMatrixRobotAvatar(
+                                isSpeaking = isLiveActive,
+                                modifier = Modifier.size(54.dp)
+                            )
+                        }
                     }
                 }
 
@@ -557,6 +599,14 @@ fun MrDomzLiveStageHost(content: @Composable () -> Unit) {
                             }
                         }
 
+                        if (arcConfig.enabled) {
+                            SquadModeChip(label = "A.R.C DECK", selected = false, accent = holoCyan) {
+                                MrDomzCyberSfx.playCommandExec(context)
+                                expanded = false
+                                showDeck = true
+                            }
+                        }
+
                         // Row 3: Holo + SFX + Hide
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -600,6 +650,10 @@ fun MrDomzLiveStageHost(content: @Composable () -> Unit) {
                     }
                 }
             }
+        }
+
+        if (showDeck && arcConfig.enabled) {
+            ArcCommandDeck(state = arcState, config = arcConfig, onClose = { showDeck = false })
         }
 
         // ---------------------------------------------------------------

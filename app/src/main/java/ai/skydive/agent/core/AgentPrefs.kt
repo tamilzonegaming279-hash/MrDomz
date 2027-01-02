@@ -768,6 +768,63 @@ PARALLEL DUAL-BRAIN PROTOCOL (WORK ALONGSIDE GEMINI API KEY, NEVER COLLIDE):
         prefs(context).edit().putBoolean(KEY_CYBER_BOOT_SPLASH, enabled).apply()
     }
 
+    private const val KEY_ARC_ENABLED = "mrdomz_arc_enabled"
+    private const val KEY_ARC_DYNAMIC = "mrdomz_arc_dynamic_core"
+    private const val KEY_ARC_AUDIO = "mrdomz_arc_audio_reactive"
+    private const val KEY_ARC_PARTICLES = "mrdomz_arc_particles"
+    private const val KEY_ARC_REDUCED = "mrdomz_arc_reduced_motion"
+    private const val KEY_ARC_OPACITY = "mrdomz_arc_hud_opacity"
+    private const val KEY_ARC_GESTURE = "mrdomz_arc_deck_gesture"
+
+    fun isArcEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ARC_ENABLED, true)
+
+    fun setArcEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ARC_ENABLED, enabled).apply()
+    }
+
+    fun isArcDynamicCoreEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ARC_DYNAMIC, true)
+
+    fun setArcDynamicCoreEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ARC_DYNAMIC, enabled).apply()
+    }
+
+    fun isArcAudioReactiveEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ARC_AUDIO, true)
+
+    fun setArcAudioReactiveEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ARC_AUDIO, enabled).apply()
+    }
+
+    fun isArcParticlesEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ARC_PARTICLES, true)
+
+    fun setArcParticlesEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ARC_PARTICLES, enabled).apply()
+    }
+
+    fun isArcReducedMotion(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ARC_REDUCED, false)
+
+    fun setArcReducedMotion(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ARC_REDUCED, enabled).apply()
+    }
+
+    fun isArcDeckGestureEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ARC_GESTURE, true)
+
+    fun setArcDeckGestureEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ARC_GESTURE, enabled).apply()
+    }
+
+    fun getArcHudOpacity(context: Context): Float =
+        prefs(context).getFloat(KEY_ARC_OPACITY, 1f).coerceIn(0.3f, 1f)
+
+    fun setArcHudOpacity(context: Context, opacity: Float) {
+        prefs(context).edit().putFloat(KEY_ARC_OPACITY, opacity.coerceIn(0.3f, 1f)).apply()
+    }
+
     private fun generateToken(): String {
         val bytes = ByteArray(TOKEN_BYTES)
         secureRandom.nextBytes(bytes)
